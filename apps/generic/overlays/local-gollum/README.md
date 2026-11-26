@@ -131,3 +131,11 @@ GPU sharing and GPU STT were explicitly approved. All changes remain on
 The current hardware/recognizer latency gate passes synthetic backend testing;
 production promotion still requires the separate voice pipeline, actual Echo
 trial, and explicit user acceptance. Retain the working global Gollum throughout.
+
+The actual HA providers were also checked through supported REST endpoints:
+`stt.faster_whisper` transcribed a synthetic Paris question successfully,
+`conversation.local_gollum` answered it, and `tts.kokoro` generated a 47,324-byte
+MP3 response with am_adam. The test audio was not played on the Echo and transient
+local audio was deleted. This verifies the provider chain, not a saved Assist
+pipeline or end-to-end Echo interaction. The model appended an unnecessary device
+disclaimer to one factual answer; voice-style acceptance remains a user test.
