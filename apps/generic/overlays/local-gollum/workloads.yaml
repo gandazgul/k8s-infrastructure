@@ -61,14 +61,22 @@ spec:
         - name: models
           mountPath: /root/.ollama
         startupProbe:
-          tcpSocket:
-            port: api
+          exec:
+            command:
+            - /bin/sh
+            - -ec
+            - ollama ps | grep -q "qwen3.5:9b"
           periodSeconds: 10
           failureThreshold: 180
+          timeoutSeconds: 5
         readinessProbe:
-          tcpSocket:
-            port: api
-          periodSeconds: 10
+          exec:
+            command:
+            - /bin/sh
+            - -ec
+            - ollama ps | grep -q "qwen3.5:9b"
+          periodSeconds: 15
+          timeoutSeconds: 5
         livenessProbe:
           tcpSocket:
             port: api
@@ -93,6 +101,17 @@ spec:
           value: '-1'
         - name: OLLAMA_NO_CLOUD
           value: '1'
+        - name: CUDA_CACHE_PATH
+          value: /root/.ollama/cuda-cache
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - /bin/sh
+              - -ec
+              - i=0; until ollama list >/dev/null 2>&1; do i=$((i+1)); [ "$i" -lt
+                60 ] || exit 1; sleep 1; done; exec ollama run qwen3.5:9b --think=false
+                "Reply with OK." >/dev/null
       automountServiceAccountToken: false
       volumes:
       - name: models
