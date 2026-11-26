@@ -89,6 +89,18 @@ spec:
     failOnInitError: true
     deviceListStrategy: cdi-cri
     deviceIDStrategy: uuid
+    config:
+      default: local-gollum-shared
+      map:
+        local-gollum-shared: |-
+          version: v1
+          sharing:
+            timeSlicing:
+              renameByDefault: true
+              failRequestsGreaterThanOne: true
+              resources:
+              - name: nvidia.com/gpu
+                replicas: 2
     nodeSelector:
       kubernetes.io/hostname: k8s-control-plane
     affinity:
