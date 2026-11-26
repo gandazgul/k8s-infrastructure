@@ -59,3 +59,33 @@ Return the Echo assistant selection to `preferred`; the global Gollum pipeline
 was never changed by this deployment. Revert only the pilot GitOps commits and
 allow Flux to retire pilot workloads. Preserve Retain PVC data. Do not restart HA,
 modify existing Kokoro, or reset credentials as rollback steps.
+
+## Measured pilot checkpoint — 2026-11-26
+
+- Flux child Ready; both Deployments 1/1, zero restarts at checkpoint.
+- Ollama reports Qwen3.5 9B 100% GPU, 4096 context, kept resident.
+- Ten synthetic read-only tool-selection fixtures: 10/10 correct; no actual HA
+  services or household actions executed by those fixtures.
+- Twenty clean Kokoro-synthesized phrases: 20/20 normalized exact transcriptions.
+  CPU STT median 11.5995s, maximum 13.058s, timed after audio-stop. This FAILS the
+  proposed voice response target before conversation and TTS are even included.
+  Clean synthesized speech is not evidence of far-field household accuracy.
+- Home Assistant local conversation API answered the Paris question and retained
+  a synthetic blue-mug reference across two turns. HA Wyoming STT entry loaded
+  as `stt.faster_whisper`; conversation entity is `conversation.local_gollum`.
+- The separate Assist pipeline and Echo-only voice trial have NOT been completed.
+  The global cloud-backed Gollum default and Echo `preferred` remain unchanged;
+  accepted Ding and voice volume3 are unchanged. Do not promote this CPU STT pilot.
+
+Scripts under `tests/` run inside the existing HA container (which has Wyoming
+and compatible audio modules), e.g. pipe `tests/stt-smoke.py` to
+`kubectl exec -i -n default deployment/home-assistant -- python3 -u -`.
+Tests synthesize consented fixture text in memory via the existing internal
+Kokoro service; they do not record the room or save generated audio. The stored
+JSONL files contain synthetic fixture text and timings only.
+
+Next recommendation requires separate approval: review NVIDIA plugin time-slicing
+for two explicitly named shared GPU allocations and move STT to a verified
+CUDA/Turing-compatible image. This shares GPU memory without hard per-client
+memory isolation; it is not a promise of halving the GPU or equal latency.
+No sharing configuration or GPU STT image was applied in this approved CPU pilot.

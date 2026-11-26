@@ -1,0 +1,11 @@
+{"q": "What is the capital of France?", "answer": "Paris", "seconds": 59.589, "pass": true, "load_s": 0.001, "tokens": 2}
+{"q": "What is seven times eight?", "answer": "56", "seconds": 0.162, "pass": true, "load_s": 0.001, "tokens": 3}
+{"q": "How many minutes are in two hours?", "answer": "120", "seconds": 0.184, "pass": true, "load_s": 0.001, "tokens": 4}
+{"q": "What is the capital of Japan?", "answer": "Tokyo", "seconds": 0.2, "pass": true, "load_s": 0.001, "tokens": 3}
+{"q": "What planet is called the red planet?", "answer": "Mars is the red planet.", "seconds": 0.315, "pass": true, "load_s": 0.001, "tokens": 8}
+{"q": "What gas do plants absorb from the air?", "answer": "Plants absorb 0.04% CO2 from the air.", "seconds": 0.533, "pass": false, "load_s": 0.002, "tokens": 16}
+{"q": "What is the freezing point of water in Celsius?", "answer": "0", "seconds": 0.167, "pass": true, "load_s": 0.001, "tokens": 2}
+{"q": "Convert one kilometer to meters.", "answer": "1 km = 1000 m.", "seconds": 0.384, "pass": true, "load_s": 0.001, "tokens": 11}
+{"q": "What is the opposite of north?", "answer": "South", "seconds": 0.105, "pass": true, "load_s": 0.001, "tokens": 2}
+{"q": "Who wrote Pride and Prejudice?", "answer": "Jane Austen wrote Pride and Prejudice.", "seconds": 0.364, "pass": true, "load_s": 0.024, "tokens": 11}
+{"summary": {"passed": 9, "total": 10, "median_full_response_s": 0.2575, "max_full_response_s": 59.589}}
