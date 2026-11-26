@@ -1,0 +1,212 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: local-gollum-ollama
+  namespace: default
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: hostpath
+  resources:
+    requests:
+      storage: 25Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: local-gollum-stt
+  namespace: default
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: hostpath
+  resources:
+    requests:
+      storage: 8Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: local-gollum-ollama
+  namespace: default
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: &id001
+      app.kubernetes.io/name: local-gollum-ollama
+      app.kubernetes.io/part-of: local-gollum
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: server
+        image: ollama/ollama:0.40.18@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec
+        ports:
+        - name: api
+          containerPort: 11434
+        resources:
+          requests:
+            cpu: 500m
+            memory: 8Gi
+          limits:
+            cpu: '2'
+            memory: 16Gi
+            nvidia.com/gpu: 1
+        volumeMounts:
+        - name: models
+          mountPath: /root/.ollama
+        startupProbe:
+          tcpSocket:
+            port: api
+          periodSeconds: 10
+          failureThreshold: 180
+        readinessProbe:
+          tcpSocket:
+            port: api
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: api
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        env:
+        - name: OLLAMA_HOST
+          value: 0.0.0.0:11434
+        - name: OLLAMA_CONTEXT_LENGTH
+          value: '4096'
+        - name: OLLAMA_NUM_PARALLEL
+          value: '1'
+        - name: OLLAMA_MAX_LOADED_MODELS
+          value: '1'
+        - name: OLLAMA_KEEP_ALIVE
+          value: '-1'
+        - name: OLLAMA_NO_CLOUD
+          value: '1'
+      automountServiceAccountToken: false
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: local-gollum-ollama
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: local-gollum-ollama
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: local-gollum-ollama
+    app.kubernetes.io/part-of: local-gollum
+  ports:
+  - name: api
+    port: 11434
+    targetPort: api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: local-gollum-stt
+  namespace: default
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: &id001
+      app.kubernetes.io/name: local-gollum-stt
+      app.kubernetes.io/part-of: local-gollum
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: server
+        image: rhasspy/wyoming-whisper:3.9.1@sha256:ac3fdbdb4d6d7c5899634a63cfe4bac78634d27c7a1b061b2bb5d8f1054853b5
+        ports:
+        - name: api
+          containerPort: 10300
+        resources:
+          requests:
+            cpu: '1'
+            memory: 2Gi
+          limits:
+            cpu: '4'
+            memory: 6Gi
+        volumeMounts:
+        - name: models
+          mountPath: /data
+        startupProbe:
+          tcpSocket:
+            port: api
+          periodSeconds: 10
+          failureThreshold: 180
+        readinessProbe:
+          tcpSocket:
+            port: api
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: api
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        args:
+        - --model
+        - dropbox-dash/faster-whisper-large-v3-turbo
+        - --stt-library
+        - faster-whisper
+        - --device
+        - cpu
+        - --compute-type
+        - int8
+        - --language
+        - en
+        - --cpu-threads
+        - '4'
+        - --beam-size
+        - '1'
+        env:
+        - name: OMP_NUM_THREADS
+          value: '4'
+        - name: HF_HUB_DISABLE_TELEMETRY
+          value: '1'
+        - name: HF_HUB_DISABLE_XET
+          value: '1'
+      automountServiceAccountToken: false
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: local-gollum-stt
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: local-gollum-stt
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: local-gollum-stt
+    app.kubernetes.io/part-of: local-gollum
+  ports:
+  - name: api
+    port: 10300
+    targetPort: api
