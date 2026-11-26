@@ -58,7 +58,13 @@ spec:
               spec:
                 containers:
                 - name: nvidia-device-plugin-ctr
+                  env:
+                  - name: CONFIG_FILE
+                    value: /gpu-sharing/config.yaml
                   volumeMounts:
+                  - name: gpu-sharing-config
+                    mountPath: /gpu-sharing
+                    readOnly: true
                   - name: driver-libraries
                     mountPath: /driver-root/usr/lib64
                     readOnly: true
@@ -69,6 +75,9 @@ spec:
                     mountPath: /driver-root/usr/bin/nvidia-smi
                     readOnly: true
                 volumes:
+                - name: gpu-sharing-config
+                  configMap:
+                    name: local-gollum-gpu-sharing
                 - name: driver-libraries
                   hostPath:
                     path: /usr/lib64
@@ -89,18 +98,6 @@ spec:
     failOnInitError: true
     deviceListStrategy: cdi-cri
     deviceIDStrategy: uuid
-    config:
-      default: local-gollum-shared
-      map:
-        local-gollum-shared: |-
-          version: v1
-          sharing:
-            timeSlicing:
-              renameByDefault: true
-              failRequestsGreaterThanOne: true
-              resources:
-              - name: nvidia.com/gpu
-                replicas: 2
     nodeSelector:
       kubernetes.io/hostname: k8s-control-plane
     affinity:
