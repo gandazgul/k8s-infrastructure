@@ -6,7 +6,7 @@ metadata:
   namespace: default
 spec:
   interval: 10m
-  timeout: 20m
+  timeout: 30m
   path: ./apps/generic/overlays/local-gollum/
   prune: true
   sourceRef:
