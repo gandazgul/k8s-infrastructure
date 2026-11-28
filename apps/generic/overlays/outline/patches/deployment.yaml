@@ -1,0 +1,115 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: outline
+spec:
+  strategy:
+    type: Recreate
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: container
+          image: docker.io/outlinewiki/outline:1.13.0
+          env:
+            - name: URL
+              value: https://wiki.${CLUSTER_DOMAIN_NAME}
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: outline-credentials
+                  key: OUTLINE_SECRET_KEY
+            - name: UTILS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: outline-credentials
+                  key: OUTLINE_UTILS_SECRET
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: outline-db-app
+                  key: uri
+            - name: REDIS_URL
+              value: redis://127.0.0.1:6379
+            - name: FILE_STORAGE
+              value: local
+            - name: FILE_STORAGE_UPLOAD_MAX_SIZE
+              value: "52428800"
+            - name: SMTP_HOST
+              value: smtp.gmail.com
+            - name: SMTP_PORT
+              value: "587"
+            - name: SMTP_SECURE
+              value: "false"
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: secrets
+                  key: EMAIL
+            - name: SMTP_FROM_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: secrets
+                  key: EMAIL
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: secrets
+                  key: SMTP_PASSWORD
+          ports:
+            - name: http
+              containerPort: 3000
+          volumeMounts:
+            - name: files
+              mountPath: /var/lib/outline/data
+          startupProbe:
+            httpGet:
+              path: /_health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /_health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /_health
+              port: http
+            initialDelaySeconds: 0
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+        - name: redis
+          image: docker.io/library/redis:7.4.9-alpine
+          args: ["redis-server", "--bind", "127.0.0.1", "--appendonly", "yes"]
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+          volumeMounts:
+            - name: redis
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - $patch: replace
+        - name: files
+          persistentVolumeClaim:
+            claimName: outline-files
+        - name: redis
+          persistentVolumeClaim:
+            claimName: outline-redis

@@ -12,6 +12,7 @@ resources:
   - ../../../apps/Bitwarden.yaml
   - ../../../apps/Forecastle.yaml
   - ../../../apps/HomeAssistant.yaml
+  - ../../../apps/Outline.yaml
   - ../../../apps/Paperless.yaml
    - ../../../apps/Resilio.yaml
   # - ../../../apps/SFTPGo.yaml
