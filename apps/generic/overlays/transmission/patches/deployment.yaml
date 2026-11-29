@@ -73,7 +73,7 @@ spec:
             - name: VPN_SERVICE_PROVIDER
               value: private internet access
             - name: SERVER_REGIONS
-              value: CA Montreal
+              value: CA Toronto
             - name: OPENVPN_USER
               value: ${VPN_USER}
             - name: OPENVPN_PASSWORD
