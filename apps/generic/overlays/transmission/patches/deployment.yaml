@@ -67,7 +67,7 @@ spec:
               protocol: TCP
         # VPN
         - name: vpn
-          image: docker.io/qmcgaw/gluetun:v3.40.0
+          image: docker.io/qmcgaw/gluetun:v3.41.3
           imagePullPolicy: IfNotPresent
           env:
             - name: VPN_SERVICE_PROVIDER
