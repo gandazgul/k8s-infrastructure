@@ -74,6 +74,8 @@ spec:
               value: private internet access
             - name: SERVER_REGIONS
               value: CA Toronto
+            - name: OPENVPN_PROTOCOL
+              value: tcp
             - name: OPENVPN_USER
               value: ${VPN_USER}
             - name: OPENVPN_PASSWORD
