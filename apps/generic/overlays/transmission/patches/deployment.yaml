@@ -11,8 +11,19 @@ spec:
           hostPath:
             path: /dev/net/tun
             type: CharDevice
+        - name: gluetun-servers
+          emptyDir: {}
       dnsPolicy: ClusterFirst
       dnsConfig: { }
+      initContainers:
+        # Refresh the bundled list before Gluetun restricts egress to the VPN.
+        - name: update-vpn-servers
+          image: docker.io/qmcgaw/gluetun
+          imagePullPolicy: IfNotPresent
+          args: [update, -enduser, -providers, private internet access]
+          volumeMounts:
+            - name: gluetun-servers
+              mountPath: /gluetun
       containers:
         # Transmission
         - name: container
@@ -67,7 +78,7 @@ spec:
               protocol: TCP
         # VPN
         - name: vpn
-          image: docker.io/qmcgaw/gluetun:v3.41.3
+          image: docker.io/qmcgaw/gluetun
           imagePullPolicy: IfNotPresent
           env:
             - name: VPN_SERVICE_PROVIDER
@@ -110,6 +121,8 @@ spec:
             failureThreshold: 3
             timeoutSeconds: 5
           volumeMounts:
+            - name: gluetun-servers
+              mountPath: /gluetun
             - name: yasr-volume
               mountPath: /vpn
               subPath: configs/openvpn/
