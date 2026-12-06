@@ -1,3 +1,4 @@
 {
-  "verification_command": "node scripts/pre-commit.js"
+  "verification_command": "node scripts/pre-commit.js",
+  "worktree_setup_command": "yarn install"
 }
