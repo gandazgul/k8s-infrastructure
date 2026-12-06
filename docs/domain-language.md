@@ -31,6 +31,13 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 | **Forecastle**           | Service discovery dashboard (stakater/Forecastle) that lists apps via ingress annotations                                      |                  |
 | **ACME**                 | Let's Encrypt certificate issuance; this cluster uses DNS-01 via Cloudflare API                                                |                  |
 
+### Host SSH
+
+| Term                    | Definition                                                                                                                                                                                                                                                                                                                                                   | Aliases to avoid |
+|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------|
+| **Transition**          | Temporary sshd compatibility state from `install-k8s/ssh/sshd_config.d/00-transition.conf`. It offers the new ML-DSA44-Ed25519 and ECDSA P-384 host keys first and prefers `mlkem768x25519-sha256`, but legacy host keys, classical key exchange and RSA user keys still work. It is not enforcement (Strict). It lets the Mac with Bitwarden, the phone with ConnectBot (or Termux) and the other user learn the new host keys and prove a login with an allowed key before Strict. | Hardening        |
+| **Recovery connection** | The SSH connection that `install-k8s/ssh/deploy-ssh-config.sh` opens before it changes sshd and keeps open. The deploy restores the previous drop-ins through it if a new login fails. It is a recovery path, not proof that sshd accepts new logins.                                                                                                     |                  |
+
 ## Key Files
 
 ### Entry Points
