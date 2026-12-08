@@ -45,16 +45,20 @@ spec:
             limits:
               cpu: "1000m"
               memory: "2000Mi"
+          # Kill switch: fail unless traffic leaves from the VPN country (CA, see
+          # SERVER_REGIONS). An empty answer or an HTTP error also fails.
+          # ifconfig.co is not used because it returns no city for these IPs.
+          # About 1 in 5 lookups time out over the TCP tunnel, so curl retries.
           livenessProbe:
             exec:
               command:
                 - sh
                 - -c
-                - '[ "$(curl -s https://ifconfig.co/city)" != "${VPN_CITY}" ]'
+                - '[ "$(curl -sf -m 4 --retry 3 --retry-all-errors --retry-delay 1 https://ipinfo.io/country)" = "CA" ]'
             initialDelaySeconds: 45
-            periodSeconds: 60
+            periodSeconds: 120
             failureThreshold: 3
-            timeoutSeconds: 5
+            timeoutSeconds: 20
             httpGet:
               $patch: delete
           readinessProbe:
@@ -110,14 +114,13 @@ spec:
             capabilities:
               add:
                 - NET_ADMIN
+          # Gluetun merges PIA's TCP and UDP IPs per server, so it can pick an IP
+          # that does not accept TCP and retry it forever. A restart picks a new IP.
           livenessProbe:
             exec:
-              command:
-                - sh
-                - -c
-                - '[ "$(curl -s https://ifconfig.co/city)" != "${VPN_CITY}" ]'
-            initialDelaySeconds: 45
-            periodSeconds: 60
+              command: [/gluetun-entrypoint, healthcheck]
+            initialDelaySeconds: 60
+            periodSeconds: 30
             failureThreshold: 3
             timeoutSeconds: 5
           volumeMounts:
