@@ -26,6 +26,8 @@ metadata:
   name: immich
   namespace: default
 spec:
+  # Keep the app offline while the recovered database is imported.
+  suspend: true
   interval: 1h
   path: ./apps/generic/overlays/immich/
   prune: true

@@ -35,8 +35,8 @@ resources:
   - ../../../apps/RDiffWeb.yaml
   # - ../../../apps/Qdrant.yaml
   - ../../../apps/Immich.yaml
-    - ../../../apps/Goaly.yaml
-    - ../../../apps/Tow.yaml
+  # - ../../../apps/Goaly.yaml
+  - ../../../apps/Tow.yaml
   - ../../../apps/Overture.yaml
   - ../../../apps/BerenstainBears.yaml
   - ../../../apps/DrawingGame.yaml
