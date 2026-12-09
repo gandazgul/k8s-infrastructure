@@ -29,18 +29,25 @@ well. Look at this script
 By following these steps you will install a fully functioning kubernetes control
 plane/worker where you can run all of your applications.
 
-1. Install Fedora 39
+1. Install Fedora 45 or later. The SSH config needs it.
    1. During install set the hostname, this will be the name of this node, you
       can do this after install
    2. Create a user, kubectl doesn't like running as root for good reason
    3. Remove the swap, kubernetes is not compatible with swap at the moment and
       will complain about it.
+   4. Put a login key of an allowed type (`ssh-mldsa44-ed25519`,
+      `ecdsa-sha2-nistp384` or `ssh-ed25519`) in `~/.ssh/authorized_keys` of
+      that user. Step 6 installs the Strict sshd config, which refuses RSA
+      keys and password logins, and it stops if this file has no allowed key.
+      See [SSH config for the Fedora host](install-k8s/ssh/README.md).
 2. Check out this repo on another machine
 3. Customize this file: `~/install-k8s/1-fedoraPostInstall.sh` - it will install
    some packages and setup the mount points as I like them
 4. Copy the scripts over `scp -r ./install-k8s fedora-ip:~/`
 5. `ssh fedora-ip`
-6. Run your modified `~/install-k8s/1-fedoraPostInstall.sh`
+6. Run your modified `~/install-k8s/1-fedoraPostInstall.sh`. It also installs
+   the Strict sshd config with `install-k8s/ssh/apply-ssh-config.sh`. See
+   [SSH config for the Fedora host](install-k8s/ssh/README.md).
 7. Then run `~/install-k8s/2-configK8SControlPlane.sh` - This will install K8s
    and configure the server to run pods, it will also install Flannel network
    plugin
