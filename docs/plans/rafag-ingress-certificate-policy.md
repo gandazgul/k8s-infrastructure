@@ -1,9 +1,10 @@
 # Rafag ingress certificate policy — preparation only
 
-Status: **TEST-BRANCH CANDIDATE; NOT APPROVED FOR PRODUCTION ROTATION**.
-Owner approved preparation on2026-12-08. Do not merge this entire test branch,
+Status: **ISOLATED CANARY TECHNICALLY VERIFIED; SHARED ROTATION STILL GATED**.
+Owner approved preparation and then isolated canary testing on2026-12-08.
+Do not merge this entire test branch,
 apply this manifest, trigger renewal or delete a Secret from this document.
-The next approval should cover an isolated canary, not immediate wildcard rotation.
+Canary results below do not authorize shared wildcard rotation.
 
 ## Why this change
 
@@ -87,8 +88,8 @@ remained stable/rafag@79ca4bcea188c998ca215b82edfe281c53ec2b19.
 
 There is no claim of an issued P384 cert, tested phone/browser compatibility,
 reflector reload proof, exercised emergency restoration or production deployment.
-No packages/tools installed, private key retrieved, canary created or ACME
-request sent by this preparation.
+No packages/tools installed or private key retrieved by preparation. The subsequent
+approved isolated execution below created a canary and sent two ACME orders.
 
 ## Isolated canary — separate approval FIRST
 
@@ -173,3 +174,67 @@ builds and Cerebro housekeeping remains last.
 - https://cert-manager.io/docs/usage/certificate/#private-key-configuration
 - https://raw.githubusercontent.com/cert-manager/cert-manager/v1.17.1/pkg/apis/certmanager/v1/types_certificate.go
 - https://raw.githubusercontent.com/traefik/traefik/v3.7.16/pkg/tls/tlsmanager.go
+
+## Isolated canary execution — owner approval21:21 on2026-12-08
+
+The new canary Certificate first issued RSA2048/Always, then changed ONLY its
+privateKey to ECDSA384/Always. Two successful production ACME issuances for the
+same single distinct canary name model the real migration; the shared wildcard
+was never requested/reissued. No testing loop, new account, issuer, persistent
+DNS record or DNS credential change. Existing DNS-01 automation handled the
+challenge. Official LE current rate limits were checked; successful issuance
+does not establish the remaining domain/account quota across other operators.
+
+New labelled canary resources are outside watched GitOps paths: origin
+Certificate/Secret in kube-system, reflector copy ONLY in default, one exact-host
+IngressRoute and two Middleware objects in default. The IP allowlist admits
+only the two operator source addresses, not all LAN users or phones. The route
+maps a unique canary path through ReplacePath to the existing n8n read-only
+health endpoint. It exposes no n8n UI/API. No workload/template/image change.
+
+Initial /healthz routing produced HTTP200 even for methods not matching the
+canary rule, so it was rejected as a valid isolation test. Using a distinct path
+eliminated that ambiguous existing fallback. The immediate first probe after
+route replacement saw404 before config settlement; the settled probes passed.
+No production routing/default-backend setting was changed to make the test pass.
+
+Verified results:
+
+- Revision1 RSA2048 fingerprint37514546... changed to revision2 ECDSA P384
+  fingerprint062d560a...; both served chains matched their PUBLIC
+  CertificateRequest certificates. No Secret/private-key data was extracted.
+- Actual target leaf uses secp384r1, digitalSignature and serverAuth, with a
+  trusted ecdsa-with-SHA384 chain; API acceptance was followed by real issuance.
+- Trusted hostname/CA-verified TLS1.2 ECDHE-ECDSA and TLS1.3 passed. Cerebro's
+  OpenSSL3.5.9 negotiated X25519MLKEM768 and retained classical X25519 fallback.
+  TLS1.0/1.1 were rejected with server protocol-version alerts.
+- Exact canary GET returned200, other path GET and HEAD/POST on canary path404.
+  A separate Jetson client validated TLS but received403, including an attempted
+  spoofed forwarded-for operator address. Certificate trust was never disabled.
+- Traefik loaded the replacement through the SAME new reflected Secret reference;
+  its pod UID, containerID and restart counters stayed unchanged across migration.
+  This proves this tested default-namespace reflector/reload path, not every
+  application's reload behavior or monitoring-namespace consumer acceptance.
+- All70 workload UIDs/templates and production source stable79ca4bc remained
+  unchanged. The original wildcard stayed generation2/revision1 with its original
+  served fingerprint e8ceafea...; original root spec remained unchanged.
+
+Browser limitation: managed host Chromium navigation was blocked by browser SSRF
+policy requiring IP-literal URLs when hostname rebinding protections are absent.
+No policy bypass, insecure certificate flag, alternate browser-driver bypass or
+foreground user-browser takeover was attempted. Its isolated browser was stopped.
+This is NOT a certificate failure; actual owner browser/phone acceptance remains
+unverified, and those source addresses are not currently in the canary allowlist.
+Any temporary human-client allowlist change needs an exact scoped decision.
+
+Retained canary resources remain for reviewed follow-up, not silently deleted.
+The canary cert is valid through2027-03-09 and has controller renewalTime2027-02-07;
+retaining its Certificate indefinitely would permit automatic renewal. No new
+scheduler/cleanup job was added. Explicit canary retirement should follow its
+acceptance or rejection; do not forget this live footprint. Cleanup and shared
+rotation/recovery remain separate approval scopes.
+
+Next gates: actual-client acceptance with a scoped test path, authorized durable
+old wildcard keypair recovery + exact cert-manager concurrency restoration, then
+reviewed selective stable promotion. Technical canary success alone is NOT
+permission to rotate the shared wildcard or claim all security scope complete.
