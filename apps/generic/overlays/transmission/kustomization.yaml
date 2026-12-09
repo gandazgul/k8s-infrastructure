@@ -5,7 +5,9 @@ namespace: default
 
 images:
   - name: docker.io/qmcgaw/gluetun
-    newTag: v3.41.3
+    # 3.41.4-rc2 has the PIA port forwarding fix for non-/24 tunnel subnets
+    # (gluetun #3468). Move to v3.41.4 when it is released.
+    newTag: 3.41.4-rc2
 
 resources:
   - ../../base/
