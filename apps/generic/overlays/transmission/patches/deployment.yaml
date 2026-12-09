@@ -99,6 +99,17 @@ spec:
               value: ${CLUSTER_TIME_ZONE}
             - name: VPN_PORT_FORWARDING
               value: "on"
+            # Set Transmission's peer port each time PIA forwards a port. wget
+            # retries while Transmission starts. No shell variables: Flux
+            # postBuild substitutes them.
+            - name: VPN_PORT_FORWARDING_UP_COMMAND
+              value: >-
+                /bin/sh -c 'wget -q -O- --header "$(wget -S -O /dev/null
+                --retry-connrefused --tries=30 --waitretry=2
+                http://127.0.0.1:9091/transmission/rpc 2>&1
+                | grep -o "X-Transmission-Session-Id: .*" | tail -n 1)"
+                --post-data "{\"method\":\"session-set\",\"arguments\":{\"peer-port\":{{PORT}}}}"
+                http://127.0.0.1:9091/transmission/rpc | grep success'
             - name: HTTPPROXY
               value: "off"
             - name: SHADOWSOCKS
@@ -116,9 +127,13 @@ spec:
                 - NET_ADMIN
           # Gluetun merges PIA's TCP and UDP IPs per server, so it can pick an IP
           # that does not accept TCP and retry it forever. A restart picks a new IP.
+          # Also fail when PIA did not forward a port (Gluetun empties the file).
           livenessProbe:
             exec:
-              command: [/gluetun-entrypoint, healthcheck]
+              command:
+                - sh
+                - -c
+                - /gluetun-entrypoint healthcheck && [ -s /tmp/gluetun/forwarded_port ]
             initialDelaySeconds: 60
             periodSeconds: 30
             failureThreshold: 3
@@ -133,21 +148,6 @@ spec:
               name: dev-tun
             - name: yasr-volume
               mountPath: /tmp/gluetun/
-              subPath: configs/openvpn/
-        # Transmission port forward
-        - name: transmission-pia-port-forward
-          image: docker.io/gandazgul/transmission-pia-port-forward:v27cad21
-          imagePullPolicy: IfNotPresent
-          resources:
-            requests:
-              cpu: 50m
-              memory: 50Mi
-            limits:
-              cpu: 50m
-              memory: 50Mi
-          volumeMounts:
-            - name: yasr-volume
-              mountPath: /data
               subPath: configs/openvpn/
         # Mousehole
         - name: mousehole
