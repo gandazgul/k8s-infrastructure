@@ -1,0 +1,613 @@
+---
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+- target:
+    kind: Ingress
+    name: ingress
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: audiobookshelf
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: freshrss
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: lidarr
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: mealie
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: mousehole
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: n8n
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: qdrant
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: searxng
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: sftpgo-sftp
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: sftpgo-webdav
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: tdarr
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: tesla-public-key
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: transmission
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: wallabag
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: alertmanager
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: Ingress
+    name: prometheus
+  patch: |
+    - op: test
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/0/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: IngressRoute
+    name: home-assistant-editor
+  patch: |
+    - op: test
+      path: /spec/tls/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: IngressRoute
+    name: sftpgo-owner-http-held
+  patch: |
+    - op: test
+      path: /spec/tls/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: IngressRoute
+    name: sftpgo-webdav
+  patch: |
+    - op: test
+      path: /spec/tls/secretName
+      value: internal-ingress-cert
+    - op: replace
+      path: /spec/tls/secretName
+      value: internal-ingress-cert-p384
+- target:
+    kind: HelmRelease
+    name: actualbudget
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: actualbudget
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: bitwarden
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: bitwarden-vaultwarden
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: flaresolverr
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: flaresolverr
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: forecastle
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: forecastle
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: headlamp
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: headlamp
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: home-assistant
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: home-assistant
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+          - target:
+              kind: Ingress
+              name: home-assistant-codeserver
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: immich
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: immich-server
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: overseerr
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: overseerr
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: paperless
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: paperless
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: photoprism
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: photoprism
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: prowlarr
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: prowlarr
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: radarr
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: radarr
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: resilio
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: resilio-resilio-sync
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: sftpgo
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: sftpgo-ui
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: sharry
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: sharry
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: sonarr
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: sonarr
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: harbor
+    namespace: kube-system
+  patch: |
+    - op: test
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: StatefulSet
+              name: harbor-database
+            patch: "apiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: harbor-database\n\
+              spec:\n  template:\n    spec:\n      # Let the pod sandbox reap orphaned\
+              \ probes instead of PostgreSQL.\n      shareProcessNamespace: true\n   \
+              \   containers:\n      - name: database\n        startupProbe:\n       \
+              \   exec:\n            command:\n            - /docker-healthcheck.sh\n\
+              \          periodSeconds: 10\n          timeoutSeconds: 5\n          failureThreshold:\
+              \ 60\n        livenessProbe:\n          timeoutSeconds: 5\n        readinessProbe:\n\
+              \          timeoutSeconds: 5\n"
+    - op: add
+      path: /spec/postRenderers/-
+      value:
+        kustomize:
+          patches:
+          - target:
+              kind: Ingress
+              name: harbor-ingress
+            patch: "- op: test\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert\n\
+              - op: replace\n  path: /spec/tls/0/secretName\n  value: internal-ingress-cert-p384\n"
+- target:
+    kind: HelmRelease
+    name: traefik
+    namespace: kube-system
+  patch: |
+    - op: add
+      path: /spec/postRenderers
+      value:
+      - kustomize:
+          patches:
+          - target:
+              kind: TLSStore
+              name: default
+            patch: "- op: test\n  path: /spec/defaultCertificate/secretName\n  value:\
+              \ internal-ingress-cert\n- op: replace\n  path: /spec/defaultCertificate/secretName\n\
+              \  value: internal-ingress-cert-p384\n"
+- target:
+    kind: Kustomization
+    name: audiobookshelf
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: freshrss
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: lidarr
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: mealie
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: n8n
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: qdrant
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: searxng
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: tdarr
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: tesla-public-key
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: transmission
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: wallabag
+    namespace: default
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: alertmanager
+    namespace: monitoring
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../docs/plans/rafag-tls-bluegreen/component
+- target:
+    kind: Kustomization
+    name: prometheus
+    namespace: monitoring
+  patch: |
+    - op: add
+      path: /spec/components
+      value:
+      - ../../../docs/plans/rafag-tls-bluegreen/component

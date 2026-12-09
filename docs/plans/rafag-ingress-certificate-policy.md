@@ -1,5 +1,9 @@
 # Rafag ingress certificate policy — preparation only
 
+Current preparation: [staged blue/green candidate](rafag-tls-bluegreen/README.md).
+It supersedes the old in-place source file and records the newly discovered
+Helm-render/adoption gates; no shared rotation is approved.
+
 Status: **HOLD IN-PLACE CANDIDATE; BLUE/GREEN RECOMMENDED AFTER RECOVERY REVIEW**.
 
 Read [the recovery review](rafag-ingress-certificate-recovery-review.md) before

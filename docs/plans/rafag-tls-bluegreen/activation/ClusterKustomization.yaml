@@ -1,0 +1,37 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: rafag
+  namespace: kube-system
+spec:
+  dependsOn:
+  - name: sealed-secret
+  - name: kube-system
+  - name: main-volume
+  - name: backup-volume
+  - name: yasr-volume
+  interval: 10m0s
+  path: ./clusters/rafag/
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: k8s-infrastructure
+    namespace: kube-system
+  postBuild:
+    substitute:
+      PHOTOS_PATH: rafag/photos
+      PHOTOS_UID: '1000'
+      PHOTOS_GID: '1000'
+      BITWARDEN_SUBDOMAIN: p
+      HASS_SUBDOMAIN: hass
+      AUDIOBOOKSHELF_SUBDOMAIN: listen
+      AUDIOBOOKSHELF_BOOKS_PATH: public/books-podcast-media
+      AUDIOBOOKSHELF_MOUNT_PATH: /data/books-podcast-media
+      CLUSTER_NAME: rafag
+      DYN_DNS_NAME: ''
+    substituteFrom:
+    - kind: Secret
+      name: secrets
+  components:
+  - ../../docs/plans/rafag-tls-bluegreen/component

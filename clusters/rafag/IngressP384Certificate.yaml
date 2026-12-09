@@ -1,0 +1,32 @@
+# Phase A: issue a separate certificate ONLY after explicit promotion approval.
+# No consumer reference is changed here; keep the existing RSA Certificate/Secret.
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-ingress-cert-p384
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/part-of: rafag-tls-bluegreen
+spec:
+  dnsNames:
+  - '*.${CLUSTER_DOMAIN_NAME}'
+  - ${CLUSTER_DOMAIN_NAME}
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-prod-cloudflare
+  secretName: internal-ingress-cert-p384
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  usages:
+  - digital signature
+  - server auth
+  secretTemplate:
+    annotations:
+      reflector.v1.k8s.emberstack.com/reflection-auto-enabled: 'true'
+      reflector.v1.k8s.emberstack.com/reflection-allowed: 'true'
+      reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: default,monitoring
+      reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: default,monitoring

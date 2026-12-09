@@ -1,0 +1,396 @@
+{
+  "oldSecret": "internal-ingress-cert",
+  "greenSecret": "internal-ingress-cert-p384",
+  "executionAuthorized": false,
+  "consumerCount": 38,
+  "helmConsumers": 19,
+  "helmReleaseCount": 18,
+  "consumers": [
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "actualbudget",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "actualbudget",
+      "sourcePath": "apps/ActualBudget.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "audiobookshelf",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "audiobookshelf",
+      "sourcePath": "./apps/generic/overlays/audiobookshelf/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "bitwarden-vaultwarden",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "bitwarden",
+      "sourcePath": "apps/Bitwarden.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "flaresolverr",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "flaresolverr",
+      "sourcePath": "apps/Flaresolverr.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "forecastle",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "forecastle",
+      "sourcePath": "apps/Forecastle.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "freshrss",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "freshrss",
+      "sourcePath": "./apps/generic/overlays/freshrss/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "headlamp",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "headlamp",
+      "sourcePath": "infrastructure/kube-system/Headlamp.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "home-assistant",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "home-assistant",
+      "sourcePath": "apps/HomeAssistant.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "home-assistant-codeserver",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "home-assistant",
+      "sourcePath": "apps/HomeAssistant.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "immich-server",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "immich",
+      "sourcePath": "apps/ImmichRafag.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "lidarr",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "lidarr",
+      "sourcePath": "./apps/generic/overlays/lidarr/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "mealie",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "mealie",
+      "sourcePath": "./apps/generic/overlays/mealie/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "mousehole",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "transmission",
+      "sourcePath": "./apps/generic/overlays/transmission/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "n8n",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "n8n",
+      "sourcePath": "./apps/generic/overlays/n8n/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "overseerr",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "overseerr",
+      "sourcePath": "apps/Overseerr.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "paperless",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "paperless",
+      "sourcePath": "apps/Paperless.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "photoprism",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "photoprism",
+      "sourcePath": "apps/Photoprism.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "prowlarr",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "prowlarr",
+      "sourcePath": "apps/Prowlarr.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "qdrant",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "qdrant",
+      "sourcePath": "./apps/generic/overlays/qdrant/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "radarr",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "radarr",
+      "sourcePath": "apps/Radarr.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "resilio-resilio-sync",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "resilio",
+      "sourcePath": "apps/Resilio.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "searxng",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "searxng",
+      "sourcePath": "./apps/generic/overlays/searxng/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "sftpgo-sftp",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "kube-system",
+      "ownerName": "rafag",
+      "sourcePath": "./clusters/rafag/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "sftpgo-ui",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "sftpgo",
+      "sourcePath": "apps/SFTPGo.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "sftpgo-webdav",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "kube-system",
+      "ownerName": "rafag",
+      "sourcePath": "./clusters/rafag/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "sharry",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "sharry",
+      "sourcePath": "apps/Sharry.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "sonarr",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "default",
+      "ownerName": "sonarr",
+      "sourcePath": "apps/Sonarr.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "tdarr",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "tdarr",
+      "sourcePath": "./apps/generic/overlays/tdarr"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "tesla-public-key",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "tesla-public-key",
+      "sourcePath": "./apps/generic/overlays/tesla-public-key/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "transmission",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "transmission",
+      "sourcePath": "./apps/generic/overlays/transmission/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "default",
+      "name": "wallabag",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "default",
+      "ownerName": "wallabag",
+      "sourcePath": "./apps/generic/overlays/wallabag/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "kube-system",
+      "name": "harbor-ingress",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "kube-system",
+      "ownerName": "harbor",
+      "sourcePath": "infrastructure/kube-system/Harbor.yaml"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "monitoring",
+      "name": "alertmanager",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "monitoring",
+      "ownerName": "alertmanager",
+      "sourcePath": "./infrastructure/monitoring/alertmanager/"
+    },
+    {
+      "kind": "Ingress",
+      "namespace": "monitoring",
+      "name": "prometheus",
+      "referencePath": "/spec/tls/0/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "monitoring",
+      "ownerName": "prometheus",
+      "sourcePath": "./infrastructure/monitoring/prometheus/"
+    },
+    {
+      "kind": "IngressRoute",
+      "namespace": "default",
+      "name": "home-assistant-editor",
+      "referencePath": "/spec/tls/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "kube-system",
+      "ownerName": "rafag",
+      "sourcePath": "docs/plans/rafag-tls-bluegreen/activation/LegacyTLSConsumers.yaml",
+      "inventoryOwned": false,
+      "adoptionRequired": true
+    },
+    {
+      "kind": "IngressRoute",
+      "namespace": "default",
+      "name": "sftpgo-owner-http-held",
+      "referencePath": "/spec/tls/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "kube-system",
+      "ownerName": "rafag",
+      "sourcePath": "docs/plans/rafag-tls-bluegreen/activation/LegacyTLSConsumers.yaml",
+      "inventoryOwned": false,
+      "adoptionRequired": true
+    },
+    {
+      "kind": "IngressRoute",
+      "namespace": "default",
+      "name": "sftpgo-webdav",
+      "referencePath": "/spec/tls/secretName",
+      "ownerType": "Kustomization",
+      "ownerNamespace": "kube-system",
+      "ownerName": "rafag",
+      "sourcePath": "docs/plans/rafag-tls-bluegreen/activation/LegacyTLSConsumers.yaml",
+      "inventoryOwned": false,
+      "adoptionRequired": true
+    },
+    {
+      "kind": "TLSStore",
+      "namespace": "kube-system",
+      "name": "default",
+      "referencePath": "/spec/defaultCertificate/secretName",
+      "ownerType": "HelmRelease",
+      "ownerNamespace": "kube-system",
+      "ownerName": "traefik",
+      "sourcePath": "infrastructure/kube-system/Traefik.yaml"
+    }
+  ]
+}

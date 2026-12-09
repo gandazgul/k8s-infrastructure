@@ -1,5 +1,9 @@
 # Rafag shared-certificate recovery review — 2026-12-08
 
+Current preparation: [staged blue/green candidate](rafag-tls-bluegreen/README.md).
+It supersedes the old in-place source file and records the newly discovered
+Helm-render/adoption gates; no shared rotation is approved.
+
 Status: **REVIEW COMPLETE; RECOMMEND BLUE/GREEN PREPARATION. NOT EXECUTION APPROVAL.**
 
 Owner22:58 proceed authorizes recovery review only. No private-key export,
