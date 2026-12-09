@@ -1,6 +1,10 @@
 # Rafag ingress certificate policy — preparation only
 
-Status: **ISOLATED CANARY TECHNICALLY VERIFIED; SHARED ROTATION STILL GATED**.
+Status: **HOLD IN-PLACE CANDIDATE; BLUE/GREEN RECOMMENDED AFTER RECOVERY REVIEW**.
+
+Read [the recovery review](rafag-ingress-certificate-recovery-review.md) before
+any promotion. The in-place root-adoption candidate below is historical
+preparation, NOT the recommended production design. No shared rotation approved.
 Owner approved preparation and then isolated canary testing on2026-12-08.
 Do not merge this entire test branch,
 apply this manifest, trigger renewal or delete a Secret from this document.
@@ -223,9 +227,10 @@ Browser limitation: managed host Chromium navigation was blocked by browser SSRF
 policy requiring IP-literal URLs when hostname rebinding protections are absent.
 No policy bypass, insecure certificate flag, alternate browser-driver bypass or
 foreground user-browser takeover was attempted. Its isolated browser was stopped.
-This is NOT a certificate failure; actual owner browser/phone acceptance remains
-unverified, and those source addresses are not currently in the canary allowlist.
-Any temporary human-client allowlist change needs an exact scoped decision.
+This was NOT a certificate failure. Subsequently at22:36, Rafa supplied the
+expected Forbidden browser screenshot with no certificate interstitial visible,
+passing the requested observable check for that shown client. No allowlist change
+was needed to check TLS trust; other clients are not implicitly verified.
 
 Retained canary resources remain for reviewed follow-up, not silently deleted.
 The canary cert is valid through2027-03-09 and has controller renewalTime2027-02-07;
