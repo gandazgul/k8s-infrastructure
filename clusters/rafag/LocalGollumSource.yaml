@@ -11,6 +11,6 @@ spec:
     '
   interval: 1m0s
   ref:
-    branch: feat/local-gollum-pilot
+    branch: stable/rafag
   timeout: 1m0s
   url: https://github.com/gandazgul/k8s-infrastructure.git
