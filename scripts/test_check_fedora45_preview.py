@@ -89,6 +89,13 @@ class ReceiptTests(unittest.TestCase):
         log = receipt(rows).replace("Installing: 0 packages", "Installing: 1 packages")
         self.assertTrue(checker.check(log)["triage_pass"])
 
+    def test_singular_package_summary(self):
+        rows = "Downgrading:\n ipa noarch 0:1-1.fc45 fedora 1 KiB\n"
+        log = receipt(rows, " Downgrading: 1 package\n")
+        result = checker.check(log)
+        self.assertEqual(result["summary"]["Downgrading"], 1)
+        self.assertEqual(result["errors"], ["Unreviewed exact downgrade: ipa 0:1-1.fc45"])
+
     def test_failed_inventory_query(self):
         self.assertFalse(checker.check(receipt().replace("RPM_BEFORE_EXIT=0", "RPM_BEFORE_EXIT=1"))["triage_pass"])
 

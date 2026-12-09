@@ -49,7 +49,7 @@ def check(text, allowed=()):
     summary = {}
     if len(summaries) == 1:
         summary = {k: int(v) for k, v in re.findall(
-            r"^ (Installing|Upgrading|Replacing|Downgrading|Skipping|Removing):\s+(\d+) packages$",
+            r"^ (Installing|Upgrading|Replacing|Downgrading|Skipping|Removing):\s+(\d+) packages?$",
             text[summaries[0].end():], re.M)}
         if not {"Installing", "Upgrading", "Replacing"}.issubset(summary):
             errors.append("Incomplete transaction counts")

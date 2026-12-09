@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "release": 45,
+  "allowed_downgrades": [
+    {
+      "name": "libgsf",
+      "arch": "x86_64",
+      "target_evr": "0:1.14.61-2.fc45"
+    }
+  ]
+}

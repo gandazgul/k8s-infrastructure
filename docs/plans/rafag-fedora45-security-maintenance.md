@@ -55,6 +55,13 @@ libvirt 12.6.0-4 and QEMU 11.1.3. This is much more than an SSH update.
 
 ## Explicit downgrade policy — unresolved, deny by default
 
+Follow-up: [package disposition and signed-source audit](rafag-fedora45-downgrade-review.md)
+classifies all ten candidates. Nine updated builds exist in Fedora 45 testing;
+libgsf source/build-recipe parity is now verified except for packaging counter
+and changelog. A separate proposed one-package exception is supplied for review.
+The DEFAULT policy below is unchanged and no testing/installation approval is
+implied. The earlier stable-only snapshot remains evidence, not a new policy.
+
 `rafag-fedora45-downgrade-policy.json` deliberately has an EMPTY allowlist.
 Do not populate it from observed candidates automatically. The offline checker
 will reject all current receipts; that is the expected safe result.
