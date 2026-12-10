@@ -147,3 +147,29 @@ patches:
                           - name: yasr-volume
                             mountPath: /gluetun
                             subPath: configs/openvpn/gluetun/
+  - target:
+      kind: Kustomization
+      name: n8n
+    patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: n8n
+        namespace: default
+      spec:
+        patches:
+          - target:
+              kind: Deployment
+              name: n8n
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: n8n
+                namespace: default
+              spec:
+                template:
+                  spec:
+                    securityContext:
+                      supplementalGroups:
+                        - 999
