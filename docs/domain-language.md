@@ -31,6 +31,15 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 | **Forecastle**           | Service discovery dashboard (stakater/Forecastle) that lists apps via ingress annotations                                      |                  |
 | **ACME**                 | Let's Encrypt certificate issuance; this cluster uses DNS-01 via Cloudflare API                                                |                  |
 
+### Host SSH
+
+| Term                    | Definition                                                                                                                                                                                                                                                                                                                                                   | Aliases to avoid |
+|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------|
+| **Strict**              | The enforced sshd state from `install-k8s/ssh/sshd_config.d/00-hardening.conf`. Key exchange `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384` only; host keys `ssh-mldsa44-ed25519` and `ecdsa-sha2-nistp384` only; login keys `ssh-mldsa44-ed25519`, `ecdsa-sha2-nistp384` and `ssh-ed25519`; AES-GCM ciphers and SHA-2 ETM MACs; public-key login only, GSSAPI off, root login off. The apply installs it and removes `00-transition.conf`. To roll back to Transition, see the rollback section of `install-k8s/ssh/README.md`. |                  |
+| **Login key**           | The public key in `~/.ssh/authorized_keys` that proves who logs in. It is different from the host key, which proves the server, and from the key exchange, which makes the session keys. Strict allows `ssh-mldsa44-ed25519`, `ecdsa-sha2-nistp384` and `ssh-ed25519` login keys. | User key         |
+| **Transition**          | The earlier, temporary sshd state from `00-transition.conf`. It offered the ML-DSA44-Ed25519 and ECDSA P-384 host keys first and preferred `mlkem768x25519-sha256`, but legacy host keys, classical key exchange and RSA login keys still worked. It let clients learn the new host keys before Strict. Strict replaced it. | Hardening        |
+| **Recovery connection** | The SSH connection that `install-k8s/ssh/deploy-ssh-config.sh` opens before it changes sshd and keeps open. The deploy restores the previous drop-ins through it if a new login fails. It is a recovery path, not proof that sshd accepts new logins.                                                                                                     |                  |
+
 ## Key Files
 
 ### Entry Points
