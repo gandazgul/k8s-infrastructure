@@ -5,9 +5,12 @@ metadata:
 spec:
   template:
     spec:
+      securityContext:
+        supplementalGroups:
+          - 999
       containers:
         - name: container
-          image: n8nio/n8n:latest
+          image: n8nio/n8n@sha256:2d478fc87a2b675685d9ac298f890b85c3f040358acb3ef881bae38d034ea15c
           imagePullPolicy: Always
           env:
             - name: N8N_HOST

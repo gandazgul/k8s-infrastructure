@@ -13,6 +13,10 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-prod-cloudflare
   secretName: internal-ingress-cert
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
   usages:
   - digital signature
   - key encipherment
