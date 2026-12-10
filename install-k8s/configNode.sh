@@ -1,5 +1,10 @@
 #!/bin/bash
 
+set -e
+
+# Keep Kubernetes and CRI-O on the same minor; repositories select the patch versions.
+KUBERNETES_MINOR=v1.36
+
 if [[ $EUID = 0 ]]; then
    printf "Don't run this script as root"
    exit 1
@@ -7,18 +12,19 @@ fi
 
 printf "\nInstalling cri-o from its repo ==================================================================\n"
 if ! rpm -q cri-o > /dev/null 2>&1; then
-  sudo bash -c 'cat <<EOF | tee /etc/yum.repos.d/cri-o.repo
+  cat <<EOF | sudo tee /etc/yum.repos.d/cri-o.repo > /dev/null
 [cri-o]
 name=CRI-O
-baseurl=https://download.opensuse.org/repositories/isv:/cri-o:/stable:/v1.34/rpm/
+baseurl=https://download.opensuse.org/repositories/isv:/cri-o:/stable:/${KUBERNETES_MINOR}/rpm/
 enabled=1
 gpgcheck=1
-gpgkey=https://download.opensuse.org/repositories/isv:/cri-o:/stable:/v1.34/rpm/repodata/repomd.xml.key
-EOF'
+gpgkey=https://download.opensuse.org/repositories/isv:/cri-o:/stable:/${KUBERNETES_MINOR}/rpm/repodata/repomd.xml.key
+EOF
 
   printf "\nInstalling cri-o dependencies\n"
   sudo dnf install -y \
       conntrack-tools \
+      iproute-tc \
       container-selinux \
       ebtables \
       ethtool \
@@ -41,27 +47,23 @@ EOF'
 fi;
 
 printf "\nInstalling Kubernetes packages from repo ==================================================================\n"
-if ! rpm -q kubelet kubectl kubeadm > /dev/null 2>&1; then
+if ! rpm -q kubelet kubectl kubeadm cri-tools kubernetes-cni > /dev/null 2>&1; then
     printf "\nInstall kubelet, kubeadm and kubectl"
     if [[ ! -f /etc/yum.repos.d/kubernetes.repo ]]; then
-      sudo bash -c 'cat <<EOF > /etc/yum.repos.d/kubernetes.repo
+      cat <<EOF | sudo tee /etc/yum.repos.d/kubernetes.repo > /dev/null
 [kubernetes]
 name=Kubernetes
-baseurl=https://pkgs.k8s.io/core:/stable:/v1.34/rpm/
+baseurl=https://pkgs.k8s.io/core:/stable:/${KUBERNETES_MINOR}/rpm/
 enabled=1
 gpgcheck=1
-gpgkey=https://pkgs.k8s.io/core:/stable:/v1.34/rpm/repodata/repomd.xml.key
+gpgkey=https://pkgs.k8s.io/core:/stable:/${KUBERNETES_MINOR}/rpm/repodata/repomd.xml.key
 exclude=kubelet kubeadm kubectl cri-tools kubernetes-cni
-EOF'
+EOF
     fi
 
-    sudo dnf -y install --from-repo=kubernetes kubelet kubectl kubeadm --setopt=disable_excludes=kubernetes || exit 1
+    sudo dnf -y install --from-repo=kubernetes kubelet kubectl kubeadm cri-tools kubernetes-cni --setopt=disable_excludes=kubernetes || exit 1
     # cockpit-pcp enables the metric graphs in cockpit
     sudo dnf -y install cockpit-pcp || exit 1
-
-    # enable cni plugins
-    sudo mkdir -p /opt/cni/
-    sudo ln -s /usr/libexec/cni/ /opt/cni/bin
 fi;
 
 printf "\nEnabling cockpit ==========================================================================================\n"
@@ -73,16 +75,15 @@ if rpm -q zram-generator-defaults > /dev/null 2>&1; then
   sudo swapoff /dev/zram0 || exit 1
 fi
 
+# Preserve the homelab bootstrap's existing host-firewall policy.
 if systemctl is-active --quiet firewalld >/dev/null 2>&1; then
     printf "\nDisabling the firewall ================================================================================\n"
     sudo systemctl stop firewalld
     sudo systemctl disable firewalld
-    # fedora 29 complained that uninstalling firewalld would uninstall kernel-core
-    # sudo dnf -y remove firewalld
-    # Masking prevents the service from ever being started
     sudo systemctl mask firewalld.service
-fi;
+fi
 
+# Apply networking prerequisites even when firewalld is already inactive.
 # needed for cri-o
 sudo modprobe overlay
 # enable iptables in the kernel

@@ -1,0 +1,16 @@
+# Keep the pilot source ref declarative on its dedicated branch.
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: k8s-infrastructure
+  namespace: kube-system
+spec:
+  ignore: 'clusters/**/apps/values/
+
+    '
+  interval: 1m0s
+  ref:
+    branch: stable/rafag
+  timeout: 1m0s
+  url: https://github.com/gandazgul/k8s-infrastructure.git

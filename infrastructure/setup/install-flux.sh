@@ -35,7 +35,7 @@ if ! flux check --pre; then
   exit 1
 fi
 
-if ! flux install --components-extra=image-reflector-controller,image-automation-controller; then
+if ! flux install --version=v2.10.0 --components-extra=image-reflector-controller,image-automation-controller; then
   echo -e "Flux did not install correctly, aborting!"
   exit 1
 fi
