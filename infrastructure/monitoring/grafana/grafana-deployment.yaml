@@ -172,8 +172,6 @@ spec:
         runAsGroup: 1000
         runAsNonRoot: true
         runAsUser: 1000
-        supplementalGroups:
-          - 999
       serviceAccountName: grafana
       volumes:
       - name: grafana-storage
