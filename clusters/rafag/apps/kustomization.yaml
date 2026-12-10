@@ -36,7 +36,6 @@ resources:
   - ../../../apps/Wallabag.yaml
   - ../../../apps/FreshRSS.yaml
   - ../../../apps/KokoroTTS.yaml
-  - ../../../apps/LocalGollum.yaml
   - ../../../apps/WyomingOpenAI.yaml
   - ../../../apps/YouTubeOperationalAPI.yaml
 patches:
