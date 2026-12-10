@@ -19,7 +19,6 @@ spec:
     rotationPolicy: Always
   usages:
   - digital signature
-  - key encipherment
   secretTemplate:
     annotations:
       reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
