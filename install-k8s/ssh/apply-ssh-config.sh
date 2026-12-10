@@ -3,12 +3,15 @@
 #
 # Usage:
 #   apply-ssh-config.sh            Upgrade the SSH packages, check capabilities,
-#                                  make the host keys, validate, install, reload.
+#                                  make the host keys, validate, check the login
+#                                  keys, install, reload.
 #   apply-ssh-config.sh --restore  Put back the drop-ins from before the last
 #                                  install and reload sshd.
 #
 # Run it as a normal user with sudo rights. deploy-ssh-config.sh runs it on the
-# host over SSH. A restore does not undo the package upgrade.
+# host over SSH, and 1-fedoraPostInstall.sh runs it from a local shell. The
+# user's ~/.ssh/authorized_keys must have a login key of an allowed type. A
+# restore does not undo the package upgrade.
 set -e
 
 if [[ ${EUID} = 0 ]]; then
@@ -27,14 +30,15 @@ PQ_HOST_KEY_ALGORITHM="ssh-mldsa44-ed25519"
 PQ_HOST_KEY="/etc/ssh/ssh_host_mldsa44_ed25519_key"
 P384_HOST_KEY="/etc/ssh/ssh_host_ecdsa_nistp384_key"
 MIN_FEDORA_VERSION=45
+# Every drop-in name that the repo has ever installed. Install, restore and the
+# staged validation remove the names that the bundle does not have, so a
+# retired drop-in does not stay on the host and keep its values.
+MANAGED_FILES=(00-transition.conf 00-hardening.conf)
 STAGE_DIR=""
+# The effective candidate config from validate_candidate, normalized.
+CANDIDATE_CONFIG=""
 
 trap 'if [[ -n "${STAGE_DIR}" ]]; then sudo rm -rf "${STAGE_DIR}"; fi' EXIT
-
-MANAGED_FILES=()
-for file in "${BUNDLE_DIR}"/*.conf; do
-    MANAGED_FILES+=("$(basename "${file}")")
-done
 
 upgrade_packages() {
     printf "\nUpgrade OpenSSH, OpenSSL and crypto-policies =====================================================\n"
@@ -90,17 +94,69 @@ ensure_host_key() {
     fi
 }
 
-# Copies the real sshd config layout into a temporary directory, adds the
-# candidate drop-ins, and points the Include at the copy. sshd then reads the
-# candidate in the same include order as the live config, and the live files
-# do not change.
+# Prints each config line as "<lower-case keyword> <value>". sshd -T prints
+# true and false for some yes/no keywords, so both forms become yes and no.
+normalize_config() {
+    awk '!/^[[:space:]]*(#|$)/ {
+        keyword = tolower($1)
+        $1 = ""
+        value = substr($0, 2)
+        if (value == "true") value = "yes"
+        if (value == "false") value = "no"
+        print keyword, value
+    }'
+}
+
+# The bundle drop-ins are the only copy of the policy. Each keyword line in them
+# must be the effective value, and the effective HostKey set must be their
+# HostKey lines.
+check_effective_values() {
+    local expected keyword value actual failed=""
+    expected="$(cat "${BUNDLE_DIR}"/*.conf | normalize_config)"
+
+    while read -r keyword value; do
+        if [[ "${keyword}" = "hostkey" ]]; then
+            continue
+        fi
+
+        actual="$(awk -v keyword="${keyword}" '$1 == keyword' <<< "${CANDIDATE_CONFIG}")"
+        if [[ "${actual}" != "${keyword} ${value}" ]]; then
+            printf "Expected:  %s %s\nEffective: %s\n" "${keyword}" "${value}" "${actual:-(not set)}"
+            failed="yes"
+        fi
+    done <<< "${expected}"
+
+    if ! diff <(grep '^hostkey ' <<< "${expected}" | sort) <(grep '^hostkey ' <<< "${CANDIDATE_CONFIG}" | sort); then
+        printf "The effective HostKey set (>) is not the HostKey set of the drop-ins (<).\n"
+        failed="yes"
+    fi
+
+    if [[ -n "${failed}" ]]; then
+        printf "The effective candidate config does not have the drop-in values. The live config did not change.\n"
+        exit 1
+    fi
+}
+
+# Copies the real sshd config layout into a temporary directory, replaces the
+# managed drop-ins with the bundle, and points the Include at the copy. sshd
+# then reads the candidate in the same include order as the live config, and
+# the live files do not change.
 validate_candidate() {
     printf "\nValidate the candidate config ====================================================================\n"
-    local effective
-    STAGE_DIR="$(sudo mktemp -d)"
+    local file name
+    for file in "${BUNDLE_DIR}"/*.conf; do
+        if ! printf "%s\n" "${MANAGED_FILES[@]}" | grep -qxF "$(basename "${file}")"; then
+            printf "%s is not in MANAGED_FILES. Add its name to apply-ssh-config.sh.\n" "$(basename "${file}")"
+            exit 1
+        fi
+    done
 
+    STAGE_DIR="$(sudo mktemp -d)"
     sudo mkdir "${STAGE_DIR}/sshd_config.d"
     sudo cp -a "${SSHD_DROP_IN_DIR}/." "${STAGE_DIR}/sshd_config.d/"
+    for name in "${MANAGED_FILES[@]}"; do
+        sudo rm -f "${STAGE_DIR}/sshd_config.d/${name}"
+    done
     sudo cp "${BUNDLE_DIR}"/*.conf "${STAGE_DIR}/sshd_config.d/"
     sudo sed -E "s#^([[:space:]]*Include[[:space:]]+)${SSHD_DROP_IN_DIR}/#\1${STAGE_DIR}/sshd_config.d/#I" \
         "${SSHD_CONFIG}" | sudo tee "${STAGE_DIR}/sshd_config" >/dev/null
@@ -111,19 +167,55 @@ validate_candidate() {
     fi
 
     sudo "${SSHD}" -t -f "${STAGE_DIR}/sshd_config"
-    effective="$(sudo "${SSHD}" -T -f "${STAGE_DIR}/sshd_config")"
+    CANDIDATE_CONFIG="$(sudo "${SSHD}" -T -f "${STAGE_DIR}/sshd_config" | normalize_config)"
+    check_effective_values
 
-    # OpenSSH 10.4 and later print the keywords in mixed case.
-    if ! grep -qiE "^kexalgorithms ${PQ_KEX}(,|$)" <<< "${effective}" \
-        || ! grep -qiE "^hostkeyalgorithms ${PQ_HOST_KEY_ALGORITHM}(,|$)" <<< "${effective}" \
-        || ! grep -qix "hostkey ${PQ_HOST_KEY}" <<< "${effective}" \
-        || ! grep -qix "hostkey ${P384_HOST_KEY}" <<< "${effective}"; then
-        printf "The effective candidate config does not have the Transition values. It has:\n"
-        grep -iE "^(kexalgorithms|hostkeyalgorithms|hostkey) " <<< "${effective}"
+    printf "sshd accepts the candidate config, and its values are effective.\n"
+}
+
+# Prints the key type of each authorized_keys line. The key type is the field
+# before the base64 key blob, so a line with options counts by its key type.
+login_key_types() {
+    awk '!/^[[:space:]]*(#|$)/ { for (i = 1; i < NF; i++) if ($(i + 1) ~ /^AAAA/) { print $i; break } }'
+}
+
+# Succeeds when the authorized_keys file has a key of an allowed type. A file
+# that does not exist or cannot be read has no allowed key.
+has_allowed_login_key() {
+    local file="${1}" allowed="${2}"
+
+    sudo cat -- "${file}" 2>/dev/null | login_key_types | grep -qxF -f <(tr ',' '\n' <<< "${allowed}")
+}
+
+# Stops before the install when the user who applies the config cannot log in
+# with it. Other accounts only get a warning: sshd refuses their keys.
+check_login_keys() {
+    printf "\nCheck the login keys in authorized_keys ==========================================================\n"
+    local allowed user name uid home shell
+    allowed="$(awk '$1 == "pubkeyacceptedalgorithms" { print $2 }' <<< "${CANDIDATE_CONFIG}")"
+    user="$(id -un)"
+    home="$(getent passwd "${user}" | cut -d: -f6)"
+
+    if ! has_allowed_login_key "${home}/.ssh/authorized_keys" "${allowed}"; then
+        printf "%s/.ssh/authorized_keys has no login key of an allowed type: %s\n" "${home}" "${allowed}"
+        printf "Make a key of one of these types on your client, add its .pub line to that file, and run again.\n"
+        printf "The live config did not change.\n"
         exit 1
     fi
 
-    printf "sshd accepts the candidate config, and its values are effective.\n"
+    printf "%s has a login key of an allowed type: %s\n" "${user}" "${allowed}"
+
+    # Root is skipped because PermitRootLogin refuses it anyway.
+    while IFS=: read -r name _ uid _ _ home shell; do
+        if [[ "${name}" = "${user}" || "${uid}" = 0 || "${shell}" = */nologin || "${shell}" = */false ]] \
+            || ! sudo test -f "${home}/.ssh/authorized_keys"; then
+            continue
+        fi
+
+        if ! has_allowed_login_key "${home}/.ssh/authorized_keys" "${allowed}"; then
+            printf "WARNING: %s: no allowed login key; SSH login stops\n" "${name}"
+        fi
+    done < <(getent passwd)
 }
 
 backup_managed_files() {
@@ -174,9 +266,14 @@ install_candidate() {
     printf "\nInstall the candidate config and reload sshd =====================================================\n"
     backup_managed_files
 
-    local name
+    local name installed=()
     for name in "${MANAGED_FILES[@]}"; do
-        sudo install -m 0600 -o root -g root "${BUNDLE_DIR}/${name}" "${SSHD_DROP_IN_DIR}/${name}"
+        if [[ -f "${BUNDLE_DIR}/${name}" ]]; then
+            sudo install -m 0600 -o root -g root "${BUNDLE_DIR}/${name}" "${SSHD_DROP_IN_DIR}/${name}"
+            installed+=("${name}")
+        else
+            sudo rm -f "${SSHD_DROP_IN_DIR}/${name}"
+        fi
     done
 
     if ! reload_sshd; then
@@ -185,7 +282,7 @@ install_candidate() {
         exit 1
     fi
 
-    printf "sshd reloaded with: %s\n" "${MANAGED_FILES[*]}"
+    printf "sshd reloaded with: %s\n" "${installed[*]}"
 }
 
 print_host_key_fingerprints() {
@@ -208,6 +305,7 @@ case "${1}" in
         ensure_host_key "${PQ_HOST_KEY}" -t mldsa44-ed25519
         ensure_host_key "${P384_HOST_KEY}" -t ecdsa -b 384
         validate_candidate
+        check_login_keys
         install_candidate
         print_host_key_fingerprints
         ;;
