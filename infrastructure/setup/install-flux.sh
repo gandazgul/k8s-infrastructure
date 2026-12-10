@@ -19,6 +19,10 @@ pause
 # Update secrets file
 secretFile="$REPO_ROOT/clusters/$CLUSTER_NAME/secrets.env"
 # A backup suffix works with both GNU sed (Linux) and BSD sed (macOS).
+if [[ -e "${secretFile}.bak" || -L "${secretFile}.bak" ]]; then
+  echo "Refusing to overwrite existing backup: ${secretFile}.bak" >&2
+  exit 1
+fi
 sed -i.bak \
   -e "s/\(CONTROL_PLANE_IP=*\).*/\1$CONTROL_PLANE_IP/" \
   -e "s/\(CONTROL_PLANE_NAME=*\).*/\1$CONTROL_PLANE_NAME/" "$secretFile" || exit 1
