@@ -7,7 +7,7 @@ spec:
     spec:
       containers:
         - name: container
-          image: ghcr.io/immich-app/immich-server:release
+          image: ghcr.io/immich-app/immich-server:v3.3.5@sha256:1ab81816384ce8e782fdbdb2b7703ab68fd12442bc311a53118dc0d74c2ced24
           imagePullPolicy: Always
           env:
             - name: DB_DATABASE_NAME

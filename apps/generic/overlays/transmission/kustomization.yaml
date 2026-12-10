@@ -3,6 +3,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: default
 
+images:
+  - name: docker.io/qmcgaw/gluetun
+    # 3.41.4-rc2 has the PIA port forwarding fix for non-/24 tunnel subnets
+    # (gluetun #3468). Move to v3.41.4 when it is released.
+    newTag: 3.41.4-rc2
+
 resources:
   - ../../base/
   - ingress-mousehole.yaml
