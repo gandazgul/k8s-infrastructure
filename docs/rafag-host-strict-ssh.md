@@ -369,15 +369,18 @@ commands on a machine with `kubectl` and `openssl` 3 or later. Replace
    kubectl get order -n kube-system --sort-by=.metadata.creationTimestamp
    ```
 
-   The newest order must be `valid`. The Challenge objects are deleted after
-   the order is valid. To see that it used DNS-01, read the events:
+   The newest order must be `valid`. To see that it used DNS-01, read its
+   authorizations. Replace `<order>` with the name of the newest order. Each
+   authorization must show `Type: dns-01`:
 
    ```bash
-   kubectl get events -n kube-system --field-selector involvedObject.kind=Challenge
+   kubectl describe order -n kube-system <order> | grep -E 'Type:|Initial State:|State:'
    ```
 
-   The events show `Presented challenge using DNS-01 challenge mechanism`.
-   Kubernetes keeps events for about one hour.
+   `Initial State: valid` is correct. It tells you that Let's Encrypt used a
+   DNS-01 validation of your domain from the last 30 days again. Then
+   cert-manager makes no Challenge object. `Initial State: pending` tells you
+   that cert-manager made a new DNS-01 challenge through Cloudflare.
 
 3. The key is ECDSA P-384. This command shows only the curve name. It does
    not show the private key. It must show `ASN1 OID: secp384r1`:
@@ -389,8 +392,10 @@ commands on a machine with `kubectl` and `openssl` 3 or later. Replace
 
 4. The certificate has the correct names and key. It must show
    `Public-Key: (384 bit)`, your two names (`*.<domain>` and `<domain>`),
-   `Digital Signature`, and a Let's Encrypt issuer that starts with `E`
-   (an ECDSA intermediate). It must not show `Key Encipherment`:
+   `Digital Signature`, and a Let's Encrypt ECDSA intermediate as the issuer.
+   The name of an ECDSA intermediate has an `E` (for example `YE1` or `E7`).
+   The name of an RSA intermediate has an `R` (for example `YR2` or `R10`).
+   It must not show `Key Encipherment`:
 
    ```bash
    kubectl get secret -n kube-system internal-ingress-cert -o jsonpath='{.data.tls\.crt}' \
