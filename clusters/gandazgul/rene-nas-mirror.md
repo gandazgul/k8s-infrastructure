@@ -1,8 +1,8 @@
 # René’s NAS emergency mirror
 
-The normal Fedora setup runs `prepare-host.sh` from `install-k8s/2-configK8SControlPlane.sh` if the existing mirror disk is present. It checks that `/media/main` is the mounted ext4 data disk, brings up Tailscale, and marks that disk ready for the Flux job. A new tailnet device still needs to be enrolled during bootstrap. No separate systemd backup service or SMB fstab entry is required on a rebuilt host.
+The Fedora control-plane installer runs the Gandazgul host setup if the existing mirror disk is present. It checks that `/media/main` is the mounted ext4 data disk, brings up Tailscale, and marks that disk ready for the Flux job. A new tailnet device still needs to be enrolled during bootstrap. No separate systemd backup service or SMB fstab entry is required on a rebuilt host.
 
-Flux installs the Linux SMB CSI driver on the home control plane and runs `default/rene-nas-mirror` at **3 a.m. America/New_York**. The two statically bound SMB volumes use the NAS’s Tailscale address. The backup container has no mount privileges or Kubernetes API token.
+The existing Gandazgul Flux config installs the SMB driver and runs `default/rene-nas-mirror` at **3 a.m. America/New_York**. The two statically bound SMB volumes use the NAS’s Tailscale address. The backup container has no mount privileges or Kubernetes API token.
 
 | NAS source | Container mount | Home server destination |
 | --- | --- | --- |
@@ -13,10 +13,10 @@ The source volumes are mounted read-only. The job uses incrementally copied file
 
 ## Rebuild
 
-After Fedora base setup and mounting the existing data disk, use the normal two entry points. Run the first on the server and the second from the cluster-admin checkout with its private settings restored. Run both from the repo root:
+After Fedora base setup and mounting the existing data disk, use the normal two entry points. Run the first on the server and the second from the cluster-admin checkout with its private settings restored. Use the full checkout on the server so the installer can find its cluster config. Run both from the repo root:
 
 ```bash
-(cd install-k8s && ./2-configK8SControlPlane.sh)
+(cd install-k8s && ./2-configK8SControlPlane.sh gandazgul)
 ./infrastructure/setup/install-flux.sh gandazgul
 ```
 
@@ -27,7 +27,7 @@ The NAS address, login and password live in the existing, gitignored `clusters/g
 Keep the existing systemd timer until the Flux change reconciles. The CronJob refuses a write without the ready marker on the mirror disk. With the cluster’s admin kubeconfig active on `k8s-control-plane`, run this from the repo:
 
 ```bash
-./install-k8s/rene-nas-rsync/prepare-host.sh --cutover
+./clusters/gandazgul/prepare-host.sh --cutover
 ```
 
 The script previews both shares with the destination also mounted read-only. It refuses an unexpectedly large transfer or deletion, disables only the legacy timer after the preview passes, and enables writes from the next scheduled Flux run. The older rclone CronJob `default/rene-nas-pull` stays suspended. Do not run two writers.
