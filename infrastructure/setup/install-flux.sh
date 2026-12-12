@@ -18,8 +18,11 @@ pause
 
 # Update secrets file
 secretFile="$REPO_ROOT/clusters/$CLUSTER_NAME/secrets.env"
-sed -i '' "s/\(CONTROL_PLANE_IP=*\).*/\1$CONTROL_PLANE_IP/" "$secretFile" || exit 1
-sed -i '' "s/\(CONTROL_PLANE_NAME=*\).*/\1$CONTROL_PLANE_NAME/" "$secretFile" || exit 1
+# A backup suffix works with both GNU sed (Linux) and BSD sed (macOS).
+sed -i.bak \
+  -e "s/\(CONTROL_PLANE_IP=*\).*/\1$CONTROL_PLANE_IP/" \
+  -e "s/\(CONTROL_PLANE_NAME=*\).*/\1$CONTROL_PLANE_NAME/" "$secretFile" || exit 1
+rm -f "${secretFile}.bak"
 
 message "Installing Flux v2"
 
