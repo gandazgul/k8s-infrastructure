@@ -14,7 +14,7 @@ resources:
   - ../../../apps/HomeAssistant.yaml
   - ../../../apps/Outline.yaml
   - ../../../apps/Paperless.yaml
-   - ../../../apps/Resilio.yaml
+  - ../../../apps/Resilio.yaml
   # - ../../../apps/SFTPGo.yaml
   - ../../../apps/Samba.yaml
   - ../../../apps/ZWaveJS.yaml
