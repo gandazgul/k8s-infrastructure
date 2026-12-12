@@ -1,28 +1,12 @@
 #!/bin/bash
 
-host_setup=
-if [[ $# -gt 0 ]]; then
-    if [[ $# -ne 1 || ! $1 =~ ^[a-zA-Z0-9_-]+$ || ! -d "../clusters/$1" ]]; then
-        echo "Usage: $0 [cluster-config-directory-name]" >&2
-        exit 64
-    fi
-    host_setup="../clusters/$1/prepare-host.sh"
-fi
-
 ./configNode.sh || exit 1
-
-# Set the hostname before any cluster-specific host setup.
-if [[ ! -f "/etc/kubernetes/kubelet.conf" ]]; then
-    sudo hostnamectl --static --transient hostname k8s-control-plane || exit 1
-fi
-if [[ -n "$host_setup" && -f "$host_setup" ]]; then
-    "$host_setup" || exit 1
-fi
 
 printf "\nInstalling kubernetes ===================================================================================\n"
 # Check if kubeadm already ran, do kubeadm reset to re-run
 if [[ ! -f "/etc/kubernetes/kubelet.conf" ]]; then
     sudo systemctl enable kubelet.service
+    sudo hostnamectl set-hostname --static k8s-control-plane
     sudo kubeadm config images pull
     sudo kubeadm init --config=./kubeadm.yaml || exit 1
 else

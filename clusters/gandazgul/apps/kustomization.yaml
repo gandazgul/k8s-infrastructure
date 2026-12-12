@@ -43,8 +43,3 @@ resources:
   - ../../../apps/Daybook.yaml
   - ../../../apps/FlowerShop.yaml
 #  - ../../../apps/WarmCorner.yaml
-configMapGenerator:
-  - name: rene-nas-mirror-script
-    namespace: default
-    files:
-      - mirror.sh=rene-nas-mirror.sh

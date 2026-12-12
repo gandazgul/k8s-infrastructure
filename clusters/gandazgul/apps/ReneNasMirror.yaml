@@ -1,116 +1,4 @@
 ---
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: csi-driver-smb
-  namespace: kube-system
-spec:
-  interval: 24h
-  url: https://kubernetes-csi.github.io/csi-driver-smb
----
-apiVersion: helm.toolkit.fluxcd.io/v2
-kind: HelmRelease
-metadata:
-  name: rene-nas-smb
-  namespace: kube-system
-spec:
-  interval: 1h
-  chart:
-    spec:
-      chart: csi-driver-smb
-      version: "1.20.4"
-      sourceRef:
-        kind: HelmRepository
-        name: csi-driver-smb
-        namespace: kube-system
-  values:
-    windows:
-      enabled: false
-    feature:
-      enableInlineVolume: false
-    controller:
-      runOnControlPlane: true
-      nodeSelector:
-        kubernetes.io/hostname: k8s-control-plane
-      replicas: 0
-    node:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-control-plane
----
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: rene-nas-home
-spec:
-  capacity:
-    storage: 1Gi
-  accessModes: [ReadOnlyMany]
-  storageClassName: ""
-  persistentVolumeReclaimPolicy: Retain
-  mountOptions: [ro, vers=3.0, nosuid, nodev, noexec]
-  claimRef:
-    namespace: default
-    name: rene-nas-home
-  csi:
-    driver: smb.csi.k8s.io
-    readOnly: true
-    volumeHandle: rene-nas-home
-    volumeAttributes:
-      source: "//${NAS_TAILSCALE_IP}/home"
-    nodeStageSecretRef:
-      name: secrets
-      namespace: kube-system
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: rene-nas-home
-  namespace: default
-spec:
-  storageClassName: ""
-  volumeName: rene-nas-home
-  accessModes: [ReadOnlyMany]
-  resources:
-    requests:
-      storage: 1Gi
----
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: rene-nas-documents
-spec:
-  capacity:
-    storage: 1Gi
-  accessModes: [ReadOnlyMany]
-  storageClassName: ""
-  persistentVolumeReclaimPolicy: Retain
-  mountOptions: [ro, vers=3.0, nosuid, nodev, noexec]
-  claimRef:
-    namespace: default
-    name: rene-nas-documents
-  csi:
-    driver: smb.csi.k8s.io
-    readOnly: true
-    volumeHandle: rene-nas-documents
-    volumeAttributes:
-      source: "//${NAS_TAILSCALE_IP}/Documents"
-    nodeStageSecretRef:
-      name: secrets
-      namespace: kube-system
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: rene-nas-documents
-  namespace: default
-spec:
-  storageClassName: ""
-  volumeName: rene-nas-documents
-  accessModes: [ReadOnlyMany]
-  resources:
-    requests:
-      storage: 1Gi
----
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -119,8 +7,8 @@ metadata:
 spec:
   schedule: "0 3 * * *"
   timeZone: America/New_York
-  startingDeadlineSeconds: 120
   concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 2
   jobTemplate:
@@ -137,32 +25,33 @@ spec:
             - key: node-role.kubernetes.io/control-plane
               operator: Exists
               effect: NoSchedule
-          securityContext:
-            runAsUser: 0
-            seccompProfile:
-              type: RuntimeDefault
           containers:
             - name: mirror
               image: docker.io/instrumentisto/rsync-ssh@sha256:ee4e9665a70742d526cea53d5d5b012990a39fbb4f87b7f094250e44ab93db5f
-              command: ["/bin/sh", "/scripts/mirror.sh"]
-              env:
-                - name: RENE_MIRROR_MODE
-                  value: pull
               securityContext:
                 allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
                 capabilities:
                   drop: [ALL]
-              resources:
-                requests:
-                  cpu: 100m
-                  memory: 128Mi
-                limits:
-                  memory: 512Mi
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  umask 077
+                  for path in /nas/home /nas/documents; do
+                    awk -v path="$path" '$5 == path && $6 ~ /(^|,)ro(,|$)/ && / - cifs / {ok=1} END {exit !ok}' /proc/self/mountinfo ||
+                      { echo "Missing read-only SMB mount: $path" >&2; exit 1; }
+                  done
+                  awk '$5 == "/mirror" && / - ext4 / {ok=1} END {exit !ok}' /proc/self/mountinfo ||
+                    { echo "Mirror disk is missing" >&2; exit 1; }
+                  for path in /nas/home/Photos /nas/documents /mirror/Photos /mirror/Documents; do
+                    test -d "$path" && test ! -L "$path" && test -n "$(find "$path" -mindepth 1 -maxdepth 1 -print -quit)" ||
+                      { echo "Missing or empty directory: $path" >&2; exit 1; }
+                  done
+                  rsync -rt --omit-dir-times --delete-delay --max-delete=1000 --exclude=Thumbs.db --timeout=180 \
+                    --info=stats2,name0 /nas/home/Photos/ /mirror/Photos/
+                  rsync -rt --omit-dir-times --delete-delay --max-delete=1000 --exclude=Thumbs.db --timeout=180 \
+                    --info=stats2,name0 /nas/documents/ /mirror/Documents/
               volumeMounts:
-                - name: script
-                  mountPath: /scripts
-                  readOnly: true
                 - name: home
                   mountPath: /nas/home
                   readOnly: true
@@ -172,23 +61,15 @@ spec:
                 - name: mirror
                   mountPath: /mirror
                   subPath: renepor-nas-backup
-                - name: scratch
-                  mountPath: /tmp
           volumes:
-            - name: script
-              configMap:
-                name: rene-nas-mirror-script
             - name: home
-              persistentVolumeClaim:
-                claimName: rene-nas-home
-                readOnly: true
+              hostPath:
+                path: /media/rene-nas-home
+                type: Directory
             - name: documents
-              persistentVolumeClaim:
-                claimName: rene-nas-documents
-                readOnly: true
+              hostPath:
+                path: /media/rene-nas-documents
+                type: Directory
             - name: mirror
               persistentVolumeClaim:
                 claimName: main-volume
-            - name: scratch
-              emptyDir:
-                sizeLimit: 32Mi
