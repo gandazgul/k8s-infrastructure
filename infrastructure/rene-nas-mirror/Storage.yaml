@@ -20,8 +20,8 @@ spec:
     volumeAttributes:
       source: "//${NAS_TAILSCALE_IP}/home"
     nodeStageSecretRef:
-      name: rene-nas-smb
-      namespace: default
+      name: secrets
+      namespace: kube-system
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -57,8 +57,8 @@ spec:
     volumeAttributes:
       source: "//${NAS_TAILSCALE_IP}/Documents"
     nodeStageSecretRef:
-      name: rene-nas-smb
-      namespace: default
+      name: secrets
+      namespace: kube-system
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

@@ -11,9 +11,16 @@ Flux installs the Linux SMB CSI driver on the home control plane and runs `defau
 
 The source volumes are mounted read-only. The job uses incrementally copied files as its baseline, excludes `Thumbs.db`, and mirrors deletions only to the home server, capped at 1,000 per folder per run. The cap is not a rollback. This is an emergency mirror, not a versioned backup; it never targets the original files or the separate rdiff backup.
 
-## Credentials
+## Rebuild
 
-The gitignored `clusters/gandazgul/secrets.env` holds the private `RENE_NAS_SMB_CONFIG` bundle (base64-encoded JSON with `NAS_TAILSCALE_IP`, `username`, and `password`). Base64 is not encryption. The normal `configure-cluster.sh` seals it separately from the shared, reflected credentials. Commit only `clusters/gandazgul/sealed-secret/ReneNasSmb.yaml`. Its strict scope is `default/rene-nas-smb`. Restore the cluster’s Sealed Secrets controller key on a rebuild or reseal and commit with the new controller’s key as part of the usual secret setup.
+After Fedora base setup and mounting the existing data disk, use the normal two entry points. Run the first on the server and the second from the cluster-admin checkout with its private settings restored. Run both from the repo root:
+
+```bash
+(cd install-k8s && ./2-configK8SControlPlane.sh)
+./infrastructure/setup/install-flux.sh gandazgul
+```
+
+The NAS address, login and password live in the existing, gitignored `clusters/gandazgul/secrets.env` as `NAS_TAILSCALE_IP`, `username`, and `password`. Use literal dotenv values, not shell quoting. The normal setup seals them into the existing `SealedSecret.yaml` (`kube-system/secrets`), along with the other cluster settings. The SMB driver expects the two lowercase login keys. There is no second Secret or credential file to restore.
 
 ## Existing host: one-time cutover
 

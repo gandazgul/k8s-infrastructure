@@ -41,7 +41,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: rene-nas-mirror
-  namespace: default
+  namespace: kube-system
 spec:
   dependsOn:
     - name: sealed-secret
@@ -58,4 +58,4 @@ spec:
   postBuild:
     substituteFrom:
       - kind: Secret
-        name: rene-nas-smb
+        name: secrets
