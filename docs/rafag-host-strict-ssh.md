@@ -9,8 +9,8 @@ This guide also tells you about a cluster TLS change that Flux applies when
 the owner merges it to `main`. That change is separate from the SSH parts.
 See [Cluster TLS: cert-manager 1.21.3 and the ECDSA certificate](#cluster-tls-cert-manager-1213-and-the-ecdsa-certificate).
 
-The `gandazgul` host already runs Strict on Fedora 45, with Kubernetes 1.34.4
-and CRI-O 1.34.5. For the policy and the scripts, see
+The `gandazgul` host already runs Strict on Fedora 45, with Kubernetes 1.36.8
+and CRI-O 1.36.10. For the policy and the scripts, see
 [SSH config for the Fedora host](../install-k8s/ssh/README.md).
 
 ## What changes
