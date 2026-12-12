@@ -2,13 +2,16 @@
 
 ./configNode.sh || exit 1
 
+# Fresh installs must have the control-plane hostname before preparing the mirror disk.
+if [[ ! -f "/etc/kubernetes/kubelet.conf" ]]; then
+    sudo hostnamectl --static --transient hostname k8s-control-plane || exit 1
+fi
 ./rene-nas-rsync/prepare-host.sh || exit 1
 
 printf "\nInstalling kubernetes ===================================================================================\n"
 # Check if kubeadm already ran, do kubeadm reset to re-run
 if [[ ! -f "/etc/kubernetes/kubelet.conf" ]]; then
     sudo systemctl enable kubelet.service
-    sudo hostnamectl set-hostname --static k8s-control-plane
     sudo kubeadm config images pull
     sudo kubeadm init --config=./kubeadm.yaml || exit 1
 else
