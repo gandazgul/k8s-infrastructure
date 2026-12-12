@@ -30,6 +30,8 @@ spec:
       AUDIOBOOKSHELF_BOOKS_PATH: "public/books-podcast-media"
       AUDIOBOOKSHELF_MOUNT_PATH: "/data/books-podcast-media"
       CLUSTER_NAME: "rafag"
+      # rafag has no dynamic DNS name. Flux strict substitution needs the key.
+      DYN_DNS_NAME: ""
     substituteFrom:
     # substitutions can also come from a config map or secret
     #    - kind: ConfigMap
