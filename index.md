@@ -1,7 +1,8 @@
 # K8s Infrastructure Config
 
-install-k8s/ - This is a collection of scripts to deploy kubernetes v1.34.x on
-Fedora. Tested on Fedora 39.
+install-k8s/ - This is a collection of scripts to deploy Kubernetes on Fedora.
+Tested on Fedora 45. `KUBERNETES_MINOR` in `install-k8s/configNode.sh` sets the
+Kubernetes and CRI-O version.
 
 The rest is a GitOps setup using [Flux CD](https://fluxcd.io/flux/get-started/)
 to deploy all infra and the supported applications.
@@ -148,30 +149,39 @@ changing the values to suit your needs.
 
 It's fairly easy and I've done it before successfully.
 
-1. `dnf list --showduplicates kubeadm --disableexcludes=kubernetes` find the
-   latest of the next version in the list it should look like 1.XY.x-0, where x
-   is the latest patch
-2. Install kubeadm replace x in 1.34.x-0 with the latest patch version
-   `dnf install -y kubeadm-1.XY.x-0 --disableexcludes=kubernetes`
+Upgrade one minor version at a time, for example 1.34 to 1.35, then 1.35 to
+1.36. Kubernetes does not support skipping a minor version. The commands are for
+DNF5 (Fedora 41 and later). DNF5 does not accept `--disableexcludes`.
+
+1. Each Kubernetes and CRI-O repo has packages for one minor version only. In
+   the repo files in `/etc/yum.repos.d/`, change the minor version in `baseurl`
+   and `gpgkey` of the `kubernetes` and `cri-o` repos to the next minor
+   version. Also change `KUBERNETES_MINOR` in `install-k8s/configNode.sh`.
+2. `sudo dnf list --showduplicates kubeadm --setopt=disable_excludes=kubernetes`
+   find the latest of the next version in the list it should look like
+   1.XY.x-\*, where x is the latest patch
+3. Install kubeadm, replace x in 1.XY.x-\* with the latest patch version
+   `sudo dnf install -y kubeadm-'1.XY.x-*' --setopt=disable_excludes=kubernetes`
    1. Verify that the download works and has the expected version:
       `kubeadm version`
    2. Verify the upgrade plan: `kubeadm upgrade plan` This command checks that
       your cluster can be upgraded, and fetches the versions you can upgrade to.
       It also shows a table with the component config version states.
-3. Choose a version to upgrade to, and run the appropriate command. For example:
+4. Choose a version to upgrade to, and run the appropriate command. For example:
    `sudo kubeadm upgrade apply v1.XY.x` Once the command finishes you should
    see:
-   `[upgrade/successful] SUCCESS! Your cluster was upgraded to "v1.34.x". Enjoy!`
-4. Drain the node
+   `[upgrade/successful] SUCCESS! Your cluster was upgraded to "v1.XY.x". Enjoy!`
+5. Drain the node
    `kubectl drain k8s-master --ignore-daemonsets --delete-emptydir-data`
-5. Upgrade kubelet and kubectl
-   `dnf install -y kubelet-1.XY.x-0 kubectl-1.XY.x-0 --disableexcludes=kubernetes`
-6. Restart the kubelet:
+6. Upgrade kubelet, kubectl and CRI-O
+   `sudo dnf install -y kubelet-'1.XY.x-*' kubectl-'1.XY.x-*' --setopt=disable_excludes=kubernetes`
+   `sudo dnf upgrade -y cri-o`
+7. Restart CRI-O and the kubelet:
    1. `sudo systemctl daemon-reload`
-   2. `sudo systemctl restart kubelet`
-7. Uncordon the node `kubectl uncordon k8s-master`
-8. Full instructions here
-   https://v1-34.docs.kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/
+   2. `sudo systemctl restart crio kubelet`
+8. Uncordon the node `kubectl uncordon k8s-master`
+9. Full instructions here
+   https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/
 
 ## License
 
