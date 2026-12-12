@@ -46,9 +46,10 @@ DNS service. Cloudflare's public records and the URLs/certificates stay the same
 
 Test the two game names and the dashboard name with A, AAAA and HTTPS queries.
 Test a public hostname over UDP and TCP and verify outside-subnet requests return
-REFUSED. From the LAN, Flower Shop on nginx still returns HTTP 200 without
-credentials at S1. The dashboard at `https://ingress.${CLUSTER_DOMAIN_NAME}:18443/dashboard/`
-accepts only direct LAN sources. See the [edge operations note](../../docs/traefik-operations.md).
+REFUSED. At S2, Flower Shop requires a password on and off the LAN. The DNS
+override still routes LAN clients directly to the edge. The dashboard at
+`https://ingress.${CLUSTER_DOMAIN_NAME}/dashboard/` accepts only direct LAN
+sources. See the [edge operations note](../../docs/traefik-operations.md).
 The existing Kubernetes resolver should still resolve `kubernetes.default`.
 
 Both replicas currently run on the same physical server. If it is unavailable,

@@ -55,7 +55,7 @@ spec:
         externalTrafficPolicy: Local
     ports:
       web:
-        exposedPort: 18080
+        exposedPort: 80
         http:
           redirections:
             entryPoint:
@@ -64,7 +64,7 @@ spec:
               scheme: https
               permanent: true
       websecure:
-        exposedPort: 18443
+        exposedPort: 443
         transport:
           respondingTimeouts:
             readTimeout: 600s

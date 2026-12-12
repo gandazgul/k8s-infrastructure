@@ -94,3 +94,61 @@ LAN bypass and off-LAN challenge on nginx. At S2, its route must challenge for
 Basic auth from both locations, including from the LAN with a forged forwarded
 address. It must still accept valid credentials. Never add a password, password
 hash, credential option value, or Secret contents to this log.
+
+## S1: gandazgul, 2026-12-12 (LAN)
+
+Revision `a009577ea12d5cc59d83dd375689b8e3e4d305e6`. Direct HTTPS on
+`10.1.1.2:18443`, using the original host and SNI. All 35 direct HTTP checks
+on 18080 returned 301 to the same host on 18443. When the app returned a
+redirect over HTTPS, its destination also matched nginx on 443. The
+Forecastle API returned all 34 S0 entries from both edges, with no change
+in entry names or sources.
+
+| Host prefix | Traefik HTTPS result | S0 application marker | Result |
+| --- | --- | --- | --- |
+| `budget` | 200 | Match | Pass |
+| `bears` | 401 | Match | Pass |
+| `pass` | 200 | Match | Pass |
+| `read` | 200 | Match | Pass |
+| `cinema` | 302 → /login /login → 200 | Match | Pass |
+| `comics` | 200 /static/img/logo.svg → 200 | Match | Pass |
+| `puzzle` | 200 | Match | Pass |
+| `drawing` | 200 | Match | Pass |
+| `flowers` | 401 Basic challenge; nginx still returns 200 on the LAN | Reached on nginx | Exception: valid side-port credentials and original off-LAN challenge still need checks |
+| `home` | 200 /api/apps → 200 | Match | Pass |
+| `dashboard` | 200 | Match | Pass |
+| `ha` | 200 | Match | Pass |
+| `configs` | 200 | Match | Pass |
+| `immich` | 200 /api/server/ping → 200 | Match | Pass |
+| `music` | 302 → /login /login → 200 | Match | Pass |
+| `recipes` | 200 | Match | Pass |
+| `mousehole` | 302 → /web /web → 200 | Match | Pass |
+| `wiki` | 200 | Match | Pass |
+| `overture` | 200 | Match | Pass |
+| `paperless` | 302 → /accounts/login/ /accounts/login/ → 200 | Match | Pass |
+| `seedbox` | 302 → /login /login → 200 | Match | Pass |
+| `movies` | 302 → /login /login → 200 | Match | Pass |
+| `backups` | 303 → /login/ /login/ → 200 | Match | Pass |
+| `resilio` | 301 → /gui/ /gui/ → 401 | Match | Pass |
+| `media` | 307 → /login /login → 200 | Match | Pass |
+| `tv` | 302 → /login /login → 200 | Match | Pass |
+| `encoder` | 200 | Match | Pass |
+| `todo` | 302 → /login /login → 200 | Match | Pass |
+| `transmission` | 302 → /transmission/web/ /transmission/web/ → 200 | Match | Pass |
+| `youtube` | 200 | Match | Pass |
+| `zwave` | 503; nginx returns 200 on the same path | Not reached | Fail: Ingress references target port 8091 instead of Service port 80 |
+| `harbor` | 200 | Match | Pass |
+| `alerts` | 200 | Match | Pass |
+| `grafana` | 302 → /login /login → 200 | Match | Pass |
+| `prometheus` | 302 → /query /query → 200 | Match | Pass |
+
+## S1 repair: gandazgul, 2026-12-12 (LAN)
+
+Revision `82c8464d55e6101241b57416e75e16d1c21b1522` changed only the Z-Wave JS
+UI Ingress backend port. `zwave` now returns 200 with title `Z-Wave JS UI` on
+both edges. The other 33 parity results in the table still pass; all 35 HTTP
+redirects still return 301 to 18443. Both edges returned the same 34 Forecastle
+entries. Flower Shop remains an explicit exception to parity on the Traefik
+side port. The owner confirmed the expected 200 and Flower Shop title with
+valid credentials on Traefik from the LAN, and a 401 Basic challenge on nginx
+from outside the LAN. nginx still returned 200 without credentials on the LAN.
