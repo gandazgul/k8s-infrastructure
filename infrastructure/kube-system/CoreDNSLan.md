@@ -8,7 +8,7 @@ LAN address, port 53. The pods listen on unprivileged port 1053.
 The parent kube-system Flux Kustomization substitutes these existing/new keys
 from the `secrets` Secret:
 
-- `CLUSTER_DOMAIN_NAME`: domain used by the flowers and bears overrides.
+- `CLUSTER_DOMAIN_NAME`: domain used by the flowers, bears, and ingress overrides.
 - `CONTROL_PLANE_IP`: local destination and DNS Service external address.
 - `LAN_DNS_ALLOWED_CIDR`: home subnet allowed to query the resolver.
 
@@ -16,12 +16,13 @@ Raw values stay in the ignored cluster `secrets.env`; regenerate sealed secrets
 with `infrastructure/setup/configure-cluster.sh` when changing them. Public
 Cloudflare records remain unchanged.
 
-Only the two game hostnames are overridden. Their A records use the LAN address;
-AAAA and HTTPS/SVCB queries receive empty local answers, preventing clients from
-using Cloudflare IPv6 addresses or service hints. Other names are forwarded to
-1.1.1.1 or 1.0.0.1. Explicit upstreams prevent forwarding back into eero or the
-cluster resolver. The recursion-available response flag is set for client
-compatibility, including local answers.
+The resolver overrides the two game hostnames and the Traefik dashboard hostname,
+`ingress.${CLUSTER_DOMAIN_NAME}`. Their A records use the LAN address. AAAA and
+HTTPS/SVCB queries receive empty local answers, so clients do not use public
+IPv6 addresses or service hints. Do not add a public DNS record for the dashboard.
+Other names are forwarded to 1.1.1.1 or 1.0.0.1. These upstreams prevent
+forwarding back into eero or the cluster resolver. The recursion-available
+response flag is set for client compatibility, including local answers.
 
 The Service preserves source addresses with `externalTrafficPolicy: Local`.
 CoreDNS ACLs allow the secret-defined LAN subnet, the cluster pod subnet
@@ -43,10 +44,12 @@ Eero Plus DNS filtering must be disabled to allow custom DNS. Browsers and devic
 must use the network resolver rather than a separately configured public secure
 DNS service. Cloudflare's public records and the URLs/certificates stay the same.
 
-Test both game names with A, AAAA and HTTPS queries; test a public hostname over
-UDP and TCP; verify outside-subnet requests return REFUSED. From the LAN, opening
-flowers through the returned address should return HTTP 200 without credentials.
-The existing Kubernetes resolver should still resolve kubernetes.default.
+Test the two game names and the dashboard name with A, AAAA and HTTPS queries.
+Test a public hostname over UDP and TCP and verify outside-subnet requests return
+REFUSED. From the LAN, Flower Shop on nginx still returns HTTP 200 without
+credentials at S1. The dashboard at `https://ingress.${CLUSTER_DOMAIN_NAME}:18443/dashboard/`
+accepts only direct LAN sources. See the [edge operations note](../../docs/traefik-operations.md).
+The existing Kubernetes resolver should still resolve `kubernetes.default`.
 
 Both replicas currently run on the same physical server. If it is unavailable,
 home DNS will be unavailable too. To roll back, restore eero's previous DNS
