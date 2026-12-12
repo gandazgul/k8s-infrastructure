@@ -19,14 +19,15 @@ an htpasswd file containing the `flowers` user. Run the standard
 The sealed main secret is reflected into default; Flux substitutes the hash
 into `flower-shop-auth`. Never commit the plaintext invite or an unsealed hash.
 
-The HTTPS route attaches to the Traefik Gateway in `kube-system`. It sends
-requests to Service `flower-shop` on port 8080. Traefik reads the `users` key
-in `flower-shop-auth` for Basic auth and limits request bodies to 128 KiB.
+NGINX combines Basic auth, `satisfy: any`, and the `10.1.1.0/24` allowlist.
+The controller Service uses `externalTrafficPolicy: Local` to preserve client
+addresses. Do not trust arbitrary forwarded headers or enable a broad real-IP
+proxy range. External Cloudflare requests retain a non-LAN peer address and
+must authenticate. Internal DNS must resolve flowers.dumbhome.uk to 10.1.1.2
+for the password-free LAN route. External DNS uses a proxied CNAME to
+`gandazgul.clusters.dumbhome.uk`, matching the other public games.
 
-The password is required on and off the LAN. Requests with no credentials or
-with invalid credentials return HTTP 401 with a `WWW-Authenticate: Basic`
-challenge. A forwarded LAN address does not change this. Valid credentials
-open the app. An authenticated request above 131072 bytes returns HTTP 413.
-
-LAN DNS still resolves `flowers.dumbhome.uk` to `10.1.1.2`. External DNS
-still uses a proxied CNAME to `gandazgul.clusters.dumbhome.uk`.
+The app overrides custom error handling to keep HTTP 401 and its
+WWW-Authenticate header intact. Verify LAN requests return 200, non-LAN
+requests return 401, and valid credentials return 200. Supplying a fake
+X-Forwarded-For LAN address must not bypass the challenge.

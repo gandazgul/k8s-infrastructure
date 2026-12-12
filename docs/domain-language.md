@@ -3,11 +3,8 @@
 A GitOps repository for a home-lab Kubernetes cluster on Fedora server managed
 with [Flux v2](https://toolkit.fluxcd.io/). The cluster is a single-node control-plane+worker running on a small
 business server. Storage uses local host-path PVs mapped to three HDD mount points (`/media/main`, `/media/backup`,
-`/media/yasr`). The domain `dumbhome.uk` uses Cloudflare DNS and certificates
-from cert-manager (Let's Encrypt with Cloudflare DNS-01). On gandazgul at S2,
-Traefik serves the primary ports. Flower Shop uses an HTTPRoute; the other apps
-still use their nginx-class Ingresses through Traefik's compatibility provider.
-The nginx controller stays on side ports for rollback.
+`/media/yasr`). The domain `dumbhome.uk` routes to the cluster via Cloudflare DNS and NGINX Ingress with cert-manager
+(Let's Encrypt + Cloudflare DNS-01).
 
 **Node version (build scripts):** v24 (.nvmrc)
 
@@ -31,9 +28,7 @@ The nginx controller stays on side ports for rollback.
 | **Torrent inbox**        | YASR-backed drop folder at `/media/yasr/configs/book-ingest/inbox` mounted into `book-ingest` as `/inbox`                      |                  |
 | **_needs-review**        | Audiobookshelf review folder at `/media/main/public/Books/_needs-review` for imports whose author/book layout is uncertain     |                  |
 | **CNPG**                 | CloudNative PostgreSQL operator — manages PostgreSQL clusters via `postgresql.cnpg.io/v1.Cluster` resources                    |                  |
-| **Gateway**              | Gateway API resource that declares listeners and TLS. `kube-system/traefik` terminates HTTPS for attached routes using `internal-ingress-cert`. |                  |
-| **HTTPRoute**            | Gateway API resource that attaches to a Gateway listener and maps HTTP hosts and paths to app Services. Flower Shop uses this route at S2. |                  |
-| **Forecastle**           | Service discovery dashboard (stakater/Forecastle) that lists apps from Ingress and HTTPRoute annotations and explicit app entries. |                  |
+| **Forecastle**           | Service discovery dashboard (stakater/Forecastle) that lists apps via ingress annotations                                      |                  |
 | **ACME**                 | Let's Encrypt certificate issuance; this cluster uses DNS-01 via Cloudflare API                                                |                  |
 
 ### Host SSH
