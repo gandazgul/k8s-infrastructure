@@ -45,15 +45,16 @@ if [ ! -f "${SECRET_FILE}" ]; then
   exit 1
 fi
 
-# Enable automatic exporting of all subsequent variables
-set -o allexport
-
-# Source the .env file to load its variables
-# shellcheck source=$REPO_ROOT/clusters/$CLUSTER_NAME/secrets.env
-source "${SECRET_FILE}"
-
-# Disable automatic exporting
-set +o allexport
+# Read just the context name. The other values are dotenv data, not shell code.
+KUBECTX_NAME=$(awk '/^KUBECTX_NAME=/ { sub(/^[^=]*=/, ""); print; exit }' "$SECRET_FILE")
+case "$KUBECTX_NAME" in
+  \"*\") KUBECTX_NAME=$(printf '%s' "$KUBECTX_NAME" | sed 's/^"//; s/"$//') ;;
+  \'*\') KUBECTX_NAME=$(printf '%s' "$KUBECTX_NAME" | sed "s/^'//; s/'$//") ;;
+esac
+if [[ -z "$KUBECTX_NAME" ]]; then
+  echo "KUBECTX_NAME is missing from the cluster's secrets.env." >&2
+  exit 1
+fi
 
 message "Make sure we are using the right context"
 kubectl-ctx "${KUBECTX_NAME}"

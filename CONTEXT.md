@@ -168,8 +168,7 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
 
 ### Multi-Cluster Support
 
-- Three cluster configs: `gandazgul` (primary), `rafag` (family), `renepor`
-  (family)
+- Two cluster configs: `gandazgul` (primary), `rafag` (family)
 - Each has its own `secrets.env`, `SealedSecret`, and
   `ClusterKustomization.yaml` with per-cluster substitutions (PHOTOS_PATH,
   PHOTOS_UID/GID, BITWARDEN_SUBDOMAIN, etc.)

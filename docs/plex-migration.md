@@ -3,7 +3,7 @@
 ## Scope
 
 Plex moves from the `gandazgul` cluster to the Mac at `10.1.1.6`.
-The `rafag` and `renepor` cluster definitions and the shared
+The `rafag` cluster definition and the shared
 [`apps/Plex.yaml`](../apps/Plex.yaml) are unchanged.
 
 Only the Plex resource in
