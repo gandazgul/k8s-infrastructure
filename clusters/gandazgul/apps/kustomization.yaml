@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ./secrets/
   - ./ImmichBackupCronJob.yaml
+  - ./ReneNasMirror.yaml
   - ./PaperlessBackupCronJob.yaml
   - ./BookIngestCronJob.yaml
   #  - ./PlexBackupCronJob.yaml

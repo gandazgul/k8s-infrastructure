@@ -1,58 +1,34 @@
 # René’s NAS emergency mirror
 
-The Fedora home control plane (`k8s-control-plane`) pulls the NAS over Tailscale at **3:00 a.m. America/New_York**. The timer does not catch up missed runs. This is a host systemd service, not a Flux workload and not the retired `renepor` cluster. It does not replace the NAS’s own restore backup.
+The normal Fedora setup runs `prepare-host.sh` from `install-k8s/2-configK8SControlPlane.sh` if the existing mirror disk is present. It checks that `/media/main` is the mounted ext4 data disk, brings up Tailscale, and marks that disk ready for the Flux job. A new tailnet device still needs to be enrolled during bootstrap. No separate systemd backup service or SMB fstab entry is required on a rebuilt host.
 
-## Mounts
+Flux installs the Linux SMB CSI driver on the home control plane and runs `default/rene-nas-mirror` at **3 a.m. America/New_York**. The two statically bound SMB volumes use the NAS’s Tailscale address. The backup container has no mount privileges or Kubernetes API token.
 
-| Host path or private mount | Backing storage | Used for |
+| NAS source | Container mount | Home server destination |
 | --- | --- | --- |
-| `/media/main` | Local ext4 disk (`LABEL=MAINDISK`) | Mirror destination; must already be mounted. |
-| `/media/rene-nas-home` | `//<NAS_TAILSCALE_IPV4>/home` | Existing SMB automount; the script reads its source and credentials reference from `/etc/fstab`. |
-| `/run/rene-nas-rsync-<mode>/home` | Same SMB `home` share | Reads `Photos/` in Synology Photos Personal Space. |
-| `/run/rene-nas-rsync-<mode>/docs` | `//<NAS_TAILSCALE_IPV4>/Documents` | Reads the Synology Drive `Documents` Team Folder. |
+| `home/Photos` (Synology Photos Personal Space) | `/nas/home/Photos` | `/media/main/renepor-nas-backup/Photos` |
+| `Documents` (Synology Drive Team Folder) | `/nas/documents` | `/media/main/renepor-nas-backup/Documents` |
 
-Keep one `home` entry in `/etc/fstab` on the control plane. Replace the placeholder with the NAS’s actual Tailscale IPv4 address, not its LAN address. Keep the local main disk’s existing entry. This is the SMB entry pattern:
+The source volumes are mounted read-only. The job uses incrementally copied files as its baseline, excludes `Thumbs.db`, and mirrors deletions only to the home server, capped at 1,000 per folder per run. The cap is not a rollback. This is an emergency mirror, not a versioned backup; it never targets the original files or the separate rdiff backup.
 
-```fstab
-//<NAS_TAILSCALE_IPV4>/home /media/rene-nas-home cifs credentials=/root/rene-nas.cred,vers=3.0,ro,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=15s 0 0
-```
+## Credentials
 
-The credentials file must be owned by root, mode `0600`, and not a symlink. Use a non-admin NAS account with access to both shares. Do not commit the file or the actual NAS address. The service does not depend on the `/media/rene-nas-home` mount being active; it creates its own read-only SMB 3.0 mounts (`nosuid,nodev,noexec`) in a private mount namespace and unmounts them on exit.
+The gitignored `clusters/gandazgul/secrets.env` holds the private `RENE_NAS_SMB_CONFIG` bundle (base64-encoded JSON with `NAS_TAILSCALE_IP`, `username`, and `password`). Base64 is not encryption. The normal `configure-cluster.sh` seals it separately from the shared, reflected credentials. Commit only `clusters/gandazgul/sealed-secret/ReneNasSmb.yaml`. Its strict scope is `default/rene-nas-smb`. Restore the cluster’s Sealed Secrets controller key on a rebuild or reseal and commit with the new controller’s key as part of the usual secret setup.
 
-## What runs
+## Existing host: one-time cutover
 
-Each subtree uses the same incremental rsync command, with trailing slashes to copy its contents:
+Keep the existing systemd timer until the Flux change reconciles. The CronJob refuses a write without the ready marker on the mirror disk. With the cluster’s admin kubeconfig active on `k8s-control-plane`, run this from the repo:
 
 ```bash
-rsync -rt --omit-dir-times --delete-delay --max-delete=1000 \
-  --exclude=Thumbs.db --timeout=180 --stats --info=stats2,name0 \
-  -- "$src/" "/media/main/renepor-nas-backup/$sub/"
+./install-k8s/rene-nas-rsync/prepare-host.sh --cutover
 ```
 
-`Photos` and `Documents` go into their respective subdirectories under `/media/main/renepor-nas-backup`, not the original photo or document directories. Deletions go only to the mirror. The limit is **1,000 per subtree per run**, not a rollback: a capped run can already have deleted files up to the limit. The script refuses a missing or empty source, missing or empty seeded destinations, the wrong local mount, or insufficient free space.
-
-## Reinstall or verify on the Fedora host
-
-These files capture the running setup. Do not reinstall on a healthy host just because this directory was added to the repo. For a rebuild, make sure Tailscale and the main disk are up, `rsync` and `cifs-utils` are installed, both SMB shares are reachable, and the two destination folders have been seeded. Do not enable a second writer, including the old `default/rene-nas-pull` Kubernetes CronJob.
-
-Run the following from this directory when the old service is not running and away from the scheduled start:
+The script previews both shares with the destination also mounted read-only. It refuses an unexpectedly large transfer or deletion, disables only the legacy timer after the preview passes, and enables writes from the next scheduled Flux run. The older rclone CronJob `default/rene-nas-pull` stays suspended. Do not run two writers.
 
 ```bash
-sudo install -D -o root -g root -m 0755 rene-nas-rsync /usr/local/libexec/rene-nas-rsync
-sudo install -o root -g root -m 0644 rene-nas-rsync@.service rene-nas-rsync.timer /etc/systemd/system/
-sudo restorecon /usr/local/libexec/rene-nas-rsync /etc/systemd/system/rene-nas-rsync@.service /etc/systemd/system/rene-nas-rsync.timer
-sudo systemd-analyze verify /etc/systemd/system/rene-nas-rsync@.service /etc/systemd/system/rene-nas-rsync.timer
-sudo systemctl daemon-reload
-sudo systemctl start rene-nas-rsync@preview.service
-sudo journalctl -u rene-nas-rsync@preview.service -n 35 -o cat --no-pager
+kubectl -n default get cronjobs rene-nas-mirror
+kubectl -n default get jobs --sort-by=.metadata.creationTimestamp
+kubectl -n default logs job/<mirror-job-name>
 ```
 
-The preview adds `--dry-run`. Check for `SOURCES_READY read_only=yes`, an `RSYNC_DONE` line for each folder, and `PULL_DONE mode=preview`. Review projected copies and deletions before enabling the timer.
-
-```bash
-sudo systemctl enable --now rene-nas-rsync.timer
-systemctl list-timers rene-nas-rsync.timer
-sudo journalctl -u rene-nas-rsync@pull.service -n 35 -o cat --no-pager
-```
-
-To run the actual mirror manually, use `sudo systemctl start rene-nas-rsync@pull.service`. That applies deletions; use the preview first if in doubt.
+Success includes `SOURCES_READY read_only=yes`, both `RSYNC_DONE` lines, and `PULL_DONE mode=pull`. The live logs include counts, not personal filenames.

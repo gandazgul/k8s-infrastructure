@@ -50,7 +50,7 @@ set -o allexport
 
 # Source the .env file to load its variables
 # shellcheck source=$REPO_ROOT/clusters/$CLUSTER_NAME/secrets.env
-source "${SECRET_FILE}"
+source <(sed '/^RENE_NAS_SMB_CONFIG=/d' "${SECRET_FILE}")
 
 # Disable automatic exporting
 set +o allexport

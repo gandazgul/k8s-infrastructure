@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 
+set -eo pipefail
+
 # The directory where this script is located
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 source "$SCRIPT_DIR/requirements.sh"
 
 # Seal main secrets file with SealedSecrets
 message "Generating $CLUSTER_NAME secret..."
-rm -rf "$REPO_ROOT/clusters/$CLUSTER_NAME/sealed-secret/SealedSecret.yaml"
-kubectl create secret generic secrets --dry-run=client --namespace=kube-system --from-env-file="$REPO_ROOT/clusters/$CLUSTER_NAME/secrets.env" -o json |
+kubectl create secret generic secrets --dry-run=client --namespace=kube-system --from-env-file=<(sed '/^RENE_NAS_SMB_CONFIG=/d' "$SECRET_FILE") -o json |
   jq '.metadata.annotations |= { "reflector.v1.k8s.emberstack.com/reflection-auto-enabled": "true", "reflector.v1.k8s.emberstack.com/reflection-allowed": "true", "reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces": "default,monitoring" }' |
   kubeseal -o yaml > "$REPO_ROOT/clusters/$CLUSTER_NAME/sealed-secret/SealedSecret.yaml"
 
 # apply the sealed secret
 kubectl apply -f "$REPO_ROOT/clusters/$CLUSTER_NAME/sealed-secret/SealedSecret.yaml"
+
+# The NAS Secret is scoped to its SMB volumes, not the reflected shared Secret.
+if [[ "$CLUSTER_NAME" == gandazgul ]] && grep -q '^RENE_NAS_SMB_CONFIG=' "$SECRET_FILE"; then
+  "$SCRIPT_DIR/seal-rene-nas.sh" "$SECRET_FILE" "$KUBECTX_NAME" \
+    "$REPO_ROOT/clusters/gandazgul/sealed-secret/ReneNasSmb.yaml"
+fi
 
 # Create a Kustomization for the cluster's Secrets so that apps can depend on it
 echo "$(sed "s/{{CLUSTER_NAME}}/$CLUSTER_NAME/g" <"$SCRIPT_DIR"/SealedSecretsKustomization.yaml.templ)" | kubectl apply -f -

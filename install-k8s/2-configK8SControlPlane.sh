@@ -2,6 +2,8 @@
 
 ./configNode.sh || exit 1
 
+./rene-nas-rsync/prepare-host.sh || exit 1
+
 printf "\nInstalling kubernetes ===================================================================================\n"
 # Check if kubeadm already ran, do kubeadm reset to re-run
 if [[ ! -f "/etc/kubernetes/kubelet.conf" ]]; then

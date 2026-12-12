@@ -1,0 +1,82 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rene-nas-mirror
+  namespace: default
+spec:
+  schedule: "0 3 * * *"
+  timeZone: America/New_York
+  startingDeadlineSeconds: 120
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 13500
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: k8s-control-plane
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          securityContext:
+            runAsUser: 0
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: mirror
+              image: docker.io/instrumentisto/rsync-ssh@sha256:ee4e9665a70742d526cea53d5d5b012990a39fbb4f87b7f094250e44ab93db5f
+              command: ["/bin/sh", "/scripts/mirror.sh"]
+              env:
+                - name: RENE_MIRROR_MODE
+                  value: pull
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+                - name: home
+                  mountPath: /nas/home
+                  readOnly: true
+                - name: documents
+                  mountPath: /nas/documents
+                  readOnly: true
+                - name: mirror
+                  mountPath: /mirror
+                  subPath: renepor-nas-backup
+                - name: scratch
+                  mountPath: /tmp
+          volumes:
+            - name: script
+              configMap:
+                name: rene-nas-mirror-script
+            - name: home
+              persistentVolumeClaim:
+                claimName: rene-nas-home
+                readOnly: true
+            - name: documents
+              persistentVolumeClaim:
+                claimName: rene-nas-documents
+                readOnly: true
+            - name: mirror
+              persistentVolumeClaim:
+                claimName: main-volume
+            - name: scratch
+              emptyDir:
+                sizeLimit: 32Mi

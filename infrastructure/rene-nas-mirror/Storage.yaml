@@ -1,0 +1,74 @@
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rene-nas-home
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  persistentVolumeReclaimPolicy: Retain
+  mountOptions: [ro, vers=3.0, nosuid, nodev, noexec]
+  claimRef:
+    namespace: default
+    name: rene-nas-home
+  csi:
+    driver: smb.csi.k8s.io
+    readOnly: true
+    volumeHandle: rene-nas-home
+    volumeAttributes:
+      source: "//${NAS_TAILSCALE_IP}/home"
+    nodeStageSecretRef:
+      name: rene-nas-smb
+      namespace: default
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rene-nas-home
+  namespace: default
+spec:
+  storageClassName: ""
+  volumeName: rene-nas-home
+  accessModes: [ReadOnlyMany]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rene-nas-documents
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  persistentVolumeReclaimPolicy: Retain
+  mountOptions: [ro, vers=3.0, nosuid, nodev, noexec]
+  claimRef:
+    namespace: default
+    name: rene-nas-documents
+  csi:
+    driver: smb.csi.k8s.io
+    readOnly: true
+    volumeHandle: rene-nas-documents
+    volumeAttributes:
+      source: "//${NAS_TAILSCALE_IP}/Documents"
+    nodeStageSecretRef:
+      name: rene-nas-smb
+      namespace: default
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rene-nas-documents
+  namespace: default
+spec:
+  storageClassName: ""
+  volumeName: rene-nas-documents
+  accessModes: [ReadOnlyMany]
+  resources:
+    requests:
+      storage: 1Gi

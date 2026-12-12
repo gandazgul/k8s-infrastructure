@@ -1,0 +1,61 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: csi-driver-smb
+  namespace: kube-system
+spec:
+  interval: 24h
+  url: https://kubernetes-csi.github.io/csi-driver-smb
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: rene-nas-smb
+  namespace: kube-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: csi-driver-smb
+      version: "1.20.4"
+      sourceRef:
+        kind: HelmRepository
+        name: csi-driver-smb
+        namespace: kube-system
+  values:
+    windows:
+      enabled: false
+    feature:
+      enableInlineVolume: false
+    controller:
+      runOnControlPlane: true
+      nodeSelector:
+        kubernetes.io/hostname: k8s-control-plane
+      replicas: 0
+    node:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-control-plane
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: rene-nas-mirror
+  namespace: default
+spec:
+  dependsOn:
+    - name: sealed-secret
+      namespace: kube-system
+    - name: main-volume
+      namespace: kube-system
+  interval: 10m
+  path: ./infrastructure/rene-nas-mirror
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: k8s-infrastructure
+    namespace: kube-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: rene-nas-smb
