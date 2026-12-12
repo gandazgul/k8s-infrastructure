@@ -26,6 +26,7 @@ metadata:
   name: immich
   namespace: default
 spec:
+  suspend: false
   interval: 1h
   path: ./apps/generic/overlays/immich/
   prune: true

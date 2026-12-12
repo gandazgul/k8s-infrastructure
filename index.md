@@ -1,7 +1,8 @@
 # K8s Infrastructure Config
 
-install-k8s/ - This is a collection of scripts to deploy kubernetes v1.34.x on
-Fedora. Tested on Fedora 39.
+install-k8s/ - This is a collection of scripts to deploy Kubernetes on Fedora.
+Tested on Fedora 45. `KUBERNETES_MINOR` in `install-k8s/configNode.sh` sets the
+Kubernetes and CRI-O version.
 
 The rest is a GitOps setup using [Flux CD](https://fluxcd.io/flux/get-started/)
 to deploy all infra and the supported applications.
@@ -29,18 +30,25 @@ well. Look at this script
 By following these steps you will install a fully functioning kubernetes control
 plane/worker where you can run all of your applications.
 
-1. Install Fedora 39
+1. Install Fedora 45 or later. The SSH config needs it.
    1. During install set the hostname, this will be the name of this node, you
       can do this after install
    2. Create a user, kubectl doesn't like running as root for good reason
    3. Remove the swap, kubernetes is not compatible with swap at the moment and
       will complain about it.
+   4. Put a login key of an allowed type (`ssh-mldsa44-ed25519`,
+      `ecdsa-sha2-nistp384` or `ssh-ed25519`) in `~/.ssh/authorized_keys` of
+      that user. Step 6 installs the Strict sshd config, which refuses RSA
+      keys and password logins, and it stops if this file has no allowed key.
+      See [SSH config for the Fedora host](install-k8s/ssh/README.md).
 2. Check out this repo on another machine
 3. Customize this file: `~/install-k8s/1-fedoraPostInstall.sh` - it will install
    some packages and setup the mount points as I like them
 4. Copy the scripts over `scp -r ./install-k8s fedora-ip:~/`
 5. `ssh fedora-ip`
-6. Run your modified `~/install-k8s/1-fedoraPostInstall.sh`
+6. Run your modified `~/install-k8s/1-fedoraPostInstall.sh`. It also installs
+   the Strict sshd config with `install-k8s/ssh/apply-ssh-config.sh`. See
+   [SSH config for the Fedora host](install-k8s/ssh/README.md).
 7. Then run `~/install-k8s/2-configK8SControlPlane.sh` - This will install K8s
    and configure the server to run pods, it will also install Flannel network
    plugin
@@ -141,30 +149,42 @@ changing the values to suit your needs.
 
 It's fairly easy and I've done it before successfully.
 
-1. `dnf list --showduplicates kubeadm --disableexcludes=kubernetes` find the
-   latest of the next version in the list it should look like 1.XY.x-0, where x
-   is the latest patch
-2. Install kubeadm replace x in 1.34.x-0 with the latest patch version
-   `dnf install -y kubeadm-1.XY.x-0 --disableexcludes=kubernetes`
+Upgrade one minor version at a time, for example 1.34 to 1.35, then 1.35 to
+1.36. Kubernetes does not support skipping a minor version. The commands are for
+DNF5 (Fedora 41 and later). DNF5 does not accept `--disableexcludes`.
+
+1. Each Kubernetes and CRI-O repo has packages for one minor version only. In
+   the repo files in `/etc/yum.repos.d/`, change the minor version in `baseurl`
+   and `gpgkey` of the `kubernetes` and `cri-o` repos to the next minor
+   version. Also change `KUBERNETES_MINOR` in `install-k8s/configNode.sh`.
+2. `sudo dnf list --showduplicates kubeadm --setopt=disable_excludes=kubernetes`
+   find the latest of the next version in the list it should look like
+   1.XY.x-\*, where x is the latest patch
+3. Install kubeadm, replace x in 1.XY.x-\* with the latest patch version
+   `sudo dnf install -y kubeadm-'1.XY.x-*' --setopt=disable_excludes=kubernetes`
    1. Verify that the download works and has the expected version:
       `kubeadm version`
    2. Verify the upgrade plan: `kubeadm upgrade plan` This command checks that
       your cluster can be upgraded, and fetches the versions you can upgrade to.
       It also shows a table with the component config version states.
-3. Choose a version to upgrade to, and run the appropriate command. For example:
+4. Choose a version to upgrade to, and run the appropriate command. For example:
    `sudo kubeadm upgrade apply v1.XY.x` Once the command finishes you should
    see:
-   `[upgrade/successful] SUCCESS! Your cluster was upgraded to "v1.34.x". Enjoy!`
-4. Drain the node
+   `[upgrade/successful] SUCCESS! Your cluster was upgraded to "v1.XY.x". Enjoy!`
+5. Drain the node
    `kubectl drain k8s-master --ignore-daemonsets --delete-emptydir-data`
-5. Upgrade kubelet and kubectl
-   `dnf install -y kubelet-1.XY.x-0 kubectl-1.XY.x-0 --disableexcludes=kubernetes`
-6. Restart the kubelet:
+6. Upgrade kubelet, kubectl, cri-tools and CRI-O
+   `sudo dnf install -y kubelet-'1.XY.x-*' kubectl-'1.XY.x-*' --setopt=disable_excludes=kubernetes`
+   `sudo dnf upgrade -y cri-tools --setopt=disable_excludes=kubernetes`
+   `sudo dnf upgrade -y cri-o`
+   The cri-tools patch version is not the same as the Kubernetes patch version,
+   so do not give a version. The repo has only the new minor version.
+7. Restart CRI-O and the kubelet:
    1. `sudo systemctl daemon-reload`
-   2. `sudo systemctl restart kubelet`
-7. Uncordon the node `kubectl uncordon k8s-master`
-8. Full instructions here
-   https://v1-34.docs.kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/
+   2. `sudo systemctl restart crio kubelet`
+8. Uncordon the node `kubectl uncordon k8s-master`
+9. Full instructions here
+   https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/
 
 ## License
 

@@ -31,6 +31,15 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 | **Forecastle**           | Service discovery dashboard (stakater/Forecastle) that lists apps via ingress annotations                                      |                  |
 | **ACME**                 | Let's Encrypt certificate issuance; this cluster uses DNS-01 via Cloudflare API                                                |                  |
 
+### Host SSH
+
+| Term                    | Definition                                                                                                                                                                                                                                                                                                                                                   | Aliases to avoid |
+|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------|
+| **Strict**              | The enforced sshd state from `install-k8s/ssh/sshd_config.d/00-hardening.conf`. Key exchange `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384` only; host keys `ssh-mldsa44-ed25519` and `ecdsa-sha2-nistp384` only; login keys `ssh-mldsa44-ed25519`, `ecdsa-sha2-nistp384` and `ssh-ed25519`; AES-GCM ciphers and SHA-2 ETM MACs; public-key login only, GSSAPI off, root login off. The apply installs it and removes `00-transition.conf`. To roll back to Transition, see the rollback section of `install-k8s/ssh/README.md`. |                  |
+| **Login key**           | The public key in `~/.ssh/authorized_keys` that proves who logs in. It is different from the host key, which proves the server, and from the key exchange, which makes the session keys. Strict allows `ssh-mldsa44-ed25519`, `ecdsa-sha2-nistp384` and `ssh-ed25519` login keys. | User key         |
+| **Transition**          | The earlier, temporary sshd state from `00-transition.conf`. It offered the ML-DSA44-Ed25519 and ECDSA P-384 host keys first and preferred `mlkem768x25519-sha256`, but legacy host keys, classical key exchange and RSA login keys still worked. It let clients learn the new host keys before Strict. Strict replaced it. | Hardening        |
+| **Recovery connection** | The SSH connection that `install-k8s/ssh/deploy-ssh-config.sh` opens before it changes sshd and keeps open. The deploy restores the previous drop-ins through it if a new login fails. It is a recovery path, not proof that sshd accepts new logins.                                                                                                     |                  |
+
 ## Key Files
 
 ### Entry Points
@@ -73,7 +82,7 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
       `infrastructure/kube-system/repos/`
     - Use `${VAR}` substitution via Flux `postBuild.substituteFrom` (from Sealed Secrets)
 
-2. **Generic Kustomize overlay pattern** — For custom or non-Helm apps (Goaly, Gotify, Jellyfin, Mealie, etc.):
+2. **Generic Kustomize overlay pattern** — For custom or non-Helm apps (Goaly, Mealie, Tow, etc.):
     - Base template at `apps/generic/base/` (Deployment + Service + Ingress)
     - Per-app overlay at `apps/generic/overlays/<app>/` with patches in
       `patches/`
@@ -146,7 +155,7 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 - Uses podman multi-arch builds (linux/amd64, linux/arm64) pushed as manifests
 - Image tagging: `docker.io/<user>/<name>:v<githash>` + `:latest`
 - Existing containers: plex-backup (bash), immich-backup (JS+K8s API), rdiff-backup (alpine+rdiff-backup),
-  ddns-cloudflare (JS+Cloudflare SDK), transmission-pia-port-forward (bash+cron)
+  ddns-cloudflare (JS+Cloudflare SDK)
 
 ### Linting & Validation
 
@@ -159,8 +168,7 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 
 ### Multi-Cluster Support
 
-- Three cluster configs: `gandazgul` (primary), `rafag` (family), `renepor`
-  (family)
+- Two cluster configs: `gandazgul` (primary), `rafag` (family)
 - Each has its own `secrets.env`, `SealedSecret`, and
   `ClusterKustomization.yaml` with per-cluster substitutions (PHOTOS_PATH, PHOTOS_UID/GID, BITWARDEN_SUBDOMAIN, etc.)
 - Shared infrastructure in `infrastructure/` is cluster-agnostic

@@ -11,8 +11,19 @@ spec:
           hostPath:
             path: /dev/net/tun
             type: CharDevice
+        - name: gluetun-servers
+          emptyDir: {}
       dnsPolicy: ClusterFirst
       dnsConfig: { }
+      initContainers:
+        # Refresh the bundled list before Gluetun restricts egress to the VPN.
+        - name: update-vpn-servers
+          image: docker.io/qmcgaw/gluetun
+          imagePullPolicy: IfNotPresent
+          args: [update, -enduser, -providers, private internet access]
+          volumeMounts:
+            - name: gluetun-servers
+              mountPath: /gluetun
       containers:
         # Transmission
         - name: container
@@ -34,16 +45,20 @@ spec:
             limits:
               cpu: "1000m"
               memory: "2000Mi"
+          # Kill switch: fail unless traffic leaves from the VPN country (CA, see
+          # SERVER_REGIONS). An empty answer or an HTTP error also fails.
+          # ifconfig.co is not used because it returns no city for these IPs.
+          # About 1 in 5 lookups time out over the TCP tunnel, so curl retries.
           livenessProbe:
             exec:
               command:
                 - sh
                 - -c
-                - '[ "$(curl -s https://ifconfig.co/city)" != "${VPN_CITY}" ]'
+                - '[ "$(curl -sf -m 4 --retry 3 --retry-all-errors --retry-delay 1 https://ipinfo.io/country)" = "CA" ]'
             initialDelaySeconds: 45
-            periodSeconds: 60
+            periodSeconds: 120
             failureThreshold: 3
-            timeoutSeconds: 5
+            timeoutSeconds: 20
             httpGet:
               $patch: delete
           readinessProbe:
@@ -67,13 +82,15 @@ spec:
               protocol: TCP
         # VPN
         - name: vpn
-          image: docker.io/qmcgaw/gluetun:v3.40.0
+          image: docker.io/qmcgaw/gluetun
           imagePullPolicy: IfNotPresent
           env:
             - name: VPN_SERVICE_PROVIDER
               value: private internet access
             - name: SERVER_REGIONS
-              value: CA Montreal
+              value: CA Toronto
+            - name: OPENVPN_PROTOCOL
+              value: tcp
             - name: OPENVPN_USER
               value: ${VPN_USER}
             - name: OPENVPN_PASSWORD
@@ -82,6 +99,17 @@ spec:
               value: ${CLUSTER_TIME_ZONE}
             - name: VPN_PORT_FORWARDING
               value: "on"
+            # Set Transmission's peer port each time PIA forwards a port. wget
+            # retries while Transmission starts. No shell variables: Flux
+            # postBuild substitutes them.
+            - name: VPN_PORT_FORWARDING_UP_COMMAND
+              value: >-
+                /bin/sh -c 'wget -q -O- --header "$(wget -S -O /dev/null
+                --retry-connrefused --tries=30 --waitretry=2
+                http://127.0.0.1:9091/transmission/rpc 2>&1
+                | grep -o "X-Transmission-Session-Id: .*" | tail -n 1)"
+                --post-data "{\"method\":\"session-set\",\"arguments\":{\"peer-port\":{{PORT}}}}"
+                http://127.0.0.1:9091/transmission/rpc | grep success'
             - name: HTTPPROXY
               value: "off"
             - name: SHADOWSOCKS
@@ -97,17 +125,22 @@ spec:
             capabilities:
               add:
                 - NET_ADMIN
+          # Gluetun merges PIA's TCP and UDP IPs per server, so it can pick an IP
+          # that does not accept TCP and retry it forever. A restart picks a new IP.
+          # Also fail when PIA did not forward a port (Gluetun empties the file).
           livenessProbe:
             exec:
               command:
                 - sh
                 - -c
-                - '[ "$(curl -s https://ifconfig.co/city)" != "${VPN_CITY}" ]'
-            initialDelaySeconds: 45
-            periodSeconds: 60
+                - /gluetun-entrypoint healthcheck && [ -s /tmp/gluetun/forwarded_port ]
+            initialDelaySeconds: 60
+            periodSeconds: 30
             failureThreshold: 3
             timeoutSeconds: 5
           volumeMounts:
+            - name: gluetun-servers
+              mountPath: /gluetun
             - name: yasr-volume
               mountPath: /vpn
               subPath: configs/openvpn/
@@ -115,21 +148,6 @@ spec:
               name: dev-tun
             - name: yasr-volume
               mountPath: /tmp/gluetun/
-              subPath: configs/openvpn/
-        # Transmission port forward
-        - name: transmission-pia-port-forward
-          image: docker.io/gandazgul/transmission-pia-port-forward:v27cad21
-          imagePullPolicy: IfNotPresent
-          resources:
-            requests:
-              cpu: 50m
-              memory: 50Mi
-            limits:
-              cpu: 50m
-              memory: 50Mi
-          volumeMounts:
-            - name: yasr-volume
-              mountPath: /data
               subPath: configs/openvpn/
         # Mousehole
         - name: mousehole

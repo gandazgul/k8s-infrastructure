@@ -13,28 +13,28 @@ apiVersion: kubeadm.k8s.io/v1beta4
 kind: ClusterConfiguration
 controllerManager:
   extraArgs:
-  - name: bind-address
-    value: "0.0.0.0"
+    - name: bind-address
+      value: "0.0.0.0"
 scheduler:
   extraArgs:
-  - name: bind-address
-    value: "0.0.0.0"
+    - name: bind-address
+      value: "0.0.0.0"
 apiServer:
   extraArgs:
     # This is important to allow any non-root ports to be used for NodePort
-  - name: service-node-port-range
-    value: 1025-32767
-  - name: authorization-mode
-    value: "Node,RBAC"
+    - name: service-node-port-range
+      value: 1025-32767
+    - name: authorization-mode
+      value: "Node,RBAC"
     # OIDC configuration
-  - name: oidc-issuer-url
-    value: "https://accounts.google.com"
-  - name: oidc-client-id
-    value: "399292359639-no3v1g6obqns0r1anqsb6hn520r6cu79.apps.googleusercontent.com"
-  - name: oidc-username-claim
-    value: "sub"
-  - name: oidc-username-prefix
-    value: "oidc:"
+    - name: oidc-issuer-url
+      value: "https://accounts.google.com"
+    - name: oidc-client-id
+      value: "399292359639-no3v1g6obqns0r1anqsb6hn520r6cu79.apps.googleusercontent.com"
+    - name: oidc-username-claim
+      value: "sub"
+    - name: oidc-username-prefix
+      value: "oidc:"
 # This is super important, without this setting networking won't work
 networking:
   dnsDomain: cluster.local

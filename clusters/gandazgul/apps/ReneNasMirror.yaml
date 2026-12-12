@@ -1,0 +1,75 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rene-nas-mirror
+  namespace: default
+spec:
+  schedule: "0 3 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 13500
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: k8s-control-plane
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          containers:
+            - name: mirror
+              image: docker.io/instrumentisto/rsync-ssh@sha256:ee4e9665a70742d526cea53d5d5b012990a39fbb4f87b7f094250e44ab93db5f
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  umask 077
+                  for path in /nas/home /nas/documents; do
+                    awk -v path="$path" '$5 == path && $6 ~ /(^|,)ro(,|$)/ && / - cifs / {ok=1} END {exit !ok}' /proc/self/mountinfo ||
+                      { echo "Missing read-only SMB mount: $path" >&2; exit 1; }
+                  done
+                  awk '$5 == "/mirror" && / - ext4 / {ok=1} END {exit !ok}' /proc/self/mountinfo ||
+                    { echo "Mirror disk is missing" >&2; exit 1; }
+                  for path in /nas/home/Photos /nas/documents /mirror/Photos /mirror/Documents; do
+                    test -d "$path" && test ! -L "$path" && test -n "$(find "$path" -mindepth 1 -maxdepth 1 -print -quit)" ||
+                      { echo "Missing or empty directory: $path" >&2; exit 1; }
+                  done
+                  rsync -rt --omit-dir-times --delete-delay --max-delete=1000 --exclude=Thumbs.db --timeout=180 \
+                    --info=stats2,name0 /nas/home/Photos/ /mirror/Photos/
+                  rsync -rt --omit-dir-times --delete-delay --max-delete=1000 --exclude=Thumbs.db --timeout=180 \
+                    --info=stats2,name0 /nas/documents/ /mirror/Documents/
+              volumeMounts:
+                - name: home
+                  mountPath: /nas/home
+                  readOnly: true
+                - name: documents
+                  mountPath: /nas/documents
+                  readOnly: true
+                - name: mirror
+                  mountPath: /mirror
+                  subPath: renepor-nas-backup
+          volumes:
+            - name: home
+              hostPath:
+                path: /media/rene-nas-home
+                type: Directory
+            - name: documents
+              hostPath:
+                path: /media/rene-nas-documents
+                type: Directory
+            - name: mirror
+              persistentVolumeClaim:
+                claimName: main-volume

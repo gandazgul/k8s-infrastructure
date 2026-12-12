@@ -2,7 +2,7 @@
 
 set -e
 
-# Keep Kubernetes and CRI-O on the same minor; repositories select the patch versions.
+# Kubernetes minor version. CRI-O uses the same minor. Each repo gives the latest patch of this minor.
 KUBERNETES_MINOR=v1.36
 
 if [[ $EUID = 0 ]]; then
@@ -62,8 +62,8 @@ EOF
     fi
 
     sudo dnf -y install --from-repo=kubernetes kubelet kubectl kubeadm cri-tools kubernetes-cni --setopt=disable_excludes=kubernetes || exit 1
-    # cockpit-pcp enables the metric graphs in cockpit
-    sudo dnf -y install cockpit-pcp || exit 1
+    # pcp enables the metric graphs in cockpit. Cockpit 326 made cockpit-pcp obsolete.
+    sudo dnf -y install pcp || exit 1
 fi;
 
 printf "\nEnabling cockpit ==========================================================================================\n"

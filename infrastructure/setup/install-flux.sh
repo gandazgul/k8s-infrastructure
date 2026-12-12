@@ -31,7 +31,8 @@ if ! flux check --pre; then
   exit 1
 fi
 
-if ! flux install --version=v2.10.0 --components-extra=image-reflector-controller,image-automation-controller; then
+# Pin the controllers. Without --version, flux installs the version of the local flux CLI.
+if ! flux install --version=v2.9.5 --components-extra=image-reflector-controller,image-automation-controller; then
   echo -e "Flux did not install correctly, aborting!"
   exit 1
 fi

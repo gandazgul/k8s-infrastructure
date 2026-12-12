@@ -77,7 +77,7 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
      Secrets)
 
 2. **Generic Kustomize overlay pattern** — For custom or non-Helm apps (Goaly,
-   Gotify, Jellyfin, Mealie, etc.):
+   Mealie, Tow, etc.):
    - Base template at `apps/generic/base/` (Deployment + Service + Ingress)
    - Per-app overlay at `apps/generic/overlays/<app>/` with patches in
      `patches/`
@@ -155,8 +155,7 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
 - Uses podman multi-arch builds (linux/amd64, linux/arm64) pushed as manifests
 - Image tagging: `docker.io/<user>/<name>:v<githash>` + `:latest`
 - Existing containers: plex-backup (bash), immich-backup (JS+K8s API),
-  rdiff-backup (alpine+rdiff-backup), ddns-cloudflare (JS+Cloudflare SDK),
-  transmission-pia-port-forward (bash+cron)
+  rdiff-backup (alpine+rdiff-backup), ddns-cloudflare (JS+Cloudflare SDK)
 
 ### Linting & Validation
 
@@ -169,8 +168,7 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
 
 ### Multi-Cluster Support
 
-- Three cluster configs: `gandazgul` (primary), `rafag` (family), `renepor`
-  (family)
+- Two cluster configs: `gandazgul` (primary), `rafag` (family)
 - Each has its own `secrets.env`, `SealedSecret`, and
   `ClusterKustomization.yaml` with per-cluster substitutions (PHOTOS_PATH,
   PHOTOS_UID/GID, BITWARDEN_SUBDOMAIN, etc.)

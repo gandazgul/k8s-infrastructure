@@ -1,6 +1,6 @@
 # K8s Infrastructure Config
 
-This is a collection of scripts to deploy Kubernetes on Fedora 44.
+This is a collection of scripts to deploy Kubernetes on Fedora. Tested on Fedora 44 and Fedora 45.
 
 Bootstrap version sources:
 
@@ -26,6 +26,10 @@ backup one.
 A small business server running the control plane node and worker. I plan to add at least one other node to learn to manage
 a "cluster" and to try to automate node on-boarding. I've tested the manual node on-boarding with VMs, and it works
 well. Look at this script [https://github.com/gandazgul/k8s-infrastructure/blob/main/install-k8s/2-configK8SNode.sh]()
+
+The Fedora host runs a post-quantum sshd config (Strict). `install-k8s/1-fedoraPostInstall.sh` installs it, so the host
+needs Fedora 45 or later and an allowed login key in `~/.ssh/authorized_keys`. See
+[SSH config for the Fedora host](install-k8s/ssh/README.md).
 
 
 

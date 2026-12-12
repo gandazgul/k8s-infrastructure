@@ -16,9 +16,6 @@
     "dependencies": {
         "minimist": "^1.2.8"
     },
-    "resolutions": {
-        "cross-spawn": "6.0.6"
-    },
     "devDependencies": {
         "husky": "^9.1.7"
     }
