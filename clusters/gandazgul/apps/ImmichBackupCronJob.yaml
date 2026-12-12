@@ -18,7 +18,7 @@ spec:
       CRONJOB_NAME: immich-backup
       NAMESPACE: default
       SCHEDULE: "0 2 * * *"
-      IMAGE: docker.io/gandazgul/postgres-backup:latest
+      IMAGE: harbor.dumbhome.uk/dockerproxy/gandazgul/postgres-backup:latest
   patches:
     - patch: |
         - op: add
