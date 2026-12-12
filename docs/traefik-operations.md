@@ -123,8 +123,10 @@ scratch=$(mktemp -d)
 "${k[@]}" "${ks[@]}" get helmrelease traefik -o json | jq '.spec.values' > "${scratch}/values.yaml"
 helm template traefik traefik --repo https://traefik.github.io/charts \
   --version 43.2.0 --namespace kube-system -f "${scratch}/values.yaml" > "${scratch}/rendered.yaml"
+# Dry-run only: Helm owns the live fields. Bypass ownership conflicts to
+# check admission without persisting a write or changing field ownership.
 yq 'select(.kind != null and .kind != "Secret")' "${scratch}/rendered.yaml" |
-  "${k[@]}" apply --server-side --dry-run=server -f -
+  "${k[@]}" apply --server-side --force-conflicts --dry-run=server -f -
 "${k[@]}" "${ks[@]}" get httproute traefik-dashboard -o json |
   jq -e '.metadata.generation as $gen | any(.status.parents[];
     .parentRef.name == "traefik" and (.parentRef.namespace // "kube-system") == "kube-system" and
@@ -162,6 +164,55 @@ Restart Forecastle after installing the APIs; chart 2.1.1 needs no upgrade.
   and pass/fail results. Stop on a failed gate. Leave nginx on primary ports;
   do not publish S2 until S1 passes and the owner approves the maintenance cutover.
 
+### Manual S1 checks
+
+Run the credential check from a LAN terminal. Enter the existing Flower Shop
+username and then the password at curl's prompt. Do not put the password in
+an argument or paste it into chat. Expect HTTP 200 and the Flower Shop title.
+
+```bash
+printf 'Flower Shop username: '
+IFS= read -r FLOWER_USER
+curl --noproxy '*' -sS --max-time 15 --user "${FLOWER_USER}" \
+  --connect-to flowers.dumbhome.uk:443:10.1.1.2:18443 \
+  --write-out '\nHTTP %{http_code}\n' https://flowers.dumbhome.uk/ |
+  grep -ioE '<title>[^<]*Flower Shop[^<]*</title>|^HTTP [0-9]{3}$'
+unset FLOWER_USER
+```
+
+For the external checks, use a terminal on a different network (for example,
+a laptop tethered to a phone). Disconnect from the home LAN and VPN. Set
+`EDGE_IP` to the router's public IPv4 address, not a Cloudflare IP. The router
+must forward public TCP 18443 to `10.1.1.2:18443` and preserve the client
+source address. Keep the existing 443 forward unchanged. Do not add dashboard
+DNS or relax its allowlist. All four dashboard checks must return 403.
+
+```bash
+EDGE_IP='REPLACE_WITH_PUBLIC_IPV4'
+for path in /dashboard/ /api/version; do
+  for mode in direct forged; do
+    headers=()
+    if [ "${mode}" = forged ]; then
+      headers=(-H 'X-Forwarded-For: 10.1.1.99')
+    fi
+    printf '%s %s: ' "${path}" "${mode}"
+    curl --noproxy '*' -sS --max-time 15 \
+      --connect-to "ingress.dumbhome.uk:443:${EDGE_IP}:18443" \
+      "${headers[@]}" -o /dev/null -w '%{http_code}\n' \
+      "https://ingress.dumbhome.uk${path}"
+  done
+done
+
+# No credentials: expect 401 and a WWW-Authenticate: Basic header from nginx.
+curl --noproxy '*' -sS --max-time 15 \
+  --connect-to "flowers.dumbhome.uk:443:${EDGE_IP}:443" \
+  -D - -o /dev/null https://flowers.dumbhome.uk/ |
+  grep -iE '^HTTP/|^WWW-Authenticate: Basic'
+```
+
+A timeout, DNS or TLS error does not pass. Record only the statuses, title or
+challenge, and the network used. Do not record credentials or cookies.
+
 ### S1 pre-deployment evidence — 2026-12-12
 
 - **Pass:** Kustomize and Flux built the pinned standard bundle: 10 Gateway API
@@ -186,4 +237,417 @@ Restart Forecastle after installing the APIs; chart 2.1.1 needs no upgrade.
   `main@sha1:9556350bd25709974b708dddf2da5d4d3ff6a7c6`. Both root
   Kustomizations applied it and were Ready. The change updated two backup
   jobs; the 35 Ingress names and hosts still matched the S0 checklist. The
-  S1 publish must preserve that change. No S1 resources were applied.
+  S1 publish must preserve that change. No S1 resources were applied during
+  pre-deployment verification.
+
+### S1 live evidence — 2026-12-12
+
+**S1 gate passed after the Z-Wave JS UI repair and owner checks below.** nginx
+remains on 80/443 until the owner approves the S2 maintenance window.
+
+- Applied both setup declarations from commit
+  `a009577ea12d5cc59d83dd375689b8e3e4d305e6` before selecting branch
+  `worktree/migrate-ingress-nginx-to-traefik-gateway-api-tra-99718de3`.
+  The commit includes the previous live `main` revision `c00733b`.
+- Flux applied the S1 revision. Observed and desired generations matched:
+  `gateway-api-crds` 1, `kube-system` 2, `gandazgul` 8, and
+  `default/flower-shop` 2. All four were `Ready=True`. The 10 Gateway API
+  CRDs were Established before the kube-system reconcile gate passed.
+  The kube-system inventory contains the Traefik HelmRelease and
+  HelmRepository, not the chart-owned Gateway or routing resources.
+- HelmReleases were current and Ready: `ingress-nginx` generation 2
+  (4.12.0), `traefik` generation 1 (43.2.0) and `coredns-lan` generation 9
+  (1.47.1). Traefik Middleware and TLSStore CRDs were Established. Gateway
+  `traefik` was `Accepted=True` and `Programmed=True` at generation 1. Its
+  `websecure` listener had one attached route. The dashboard HTTPRoute was
+  `Accepted=True` and `ResolvedRefs=True` for this listener at generation 1.
+- Admission passed for all 37 non-secret chart objects from the deployed
+  HelmRelease values. The first dry-run reported field conflicts with
+  `helm-controller`; the repeat used `--force-conflicts` with
+  `--dry-run=server`. It did not change live objects or their ownership.
+- Both Services retain `externalTrafficPolicy: Local` and external IP
+  `10.1.1.2`. The nginx Service and its EndpointSlice still match S0. The
+  Traefik Service selects `app.kubernetes.io/name=traefik` and
+  `app.kubernetes.io/instance=traefik-kube-system`. EndpointSlice
+  `traefik-vjgfc` matched ready pod `traefik-6b749c4946-vr2nx` on
+  `k8s-control-plane`. Its ports 18080/18443 target 8000/8443; its assigned
+  NodePorts are 3821/13695. No other Service owns these exposed ports at
+  `10.1.1.2`, and no NodePort conflicts with 18080/18443.
+- The primary and side HTTPS ports both served the S0 leaf fingerprint. All
+  35 side-port HTTP probes returned 301 to the original host on 18443.
+  The [initial host checks](traefik-host-checklist.md#s1-gandazgul-2026-12-12-lan)
+  found one compatibility failure, now repaired, and the Flower Shop credential
+  exception.
+- Forecastle restarted successfully after API installation at
+  `stakater/forecastle:v2.0.2`. Its API returned the same 34 S0 entries on
+  both edges. LAN DNS returned the expected A and empty AAAA/HTTPS answers
+  for flowers, bears, and ingress. LAN dashboard and API returned 200 with
+  the Traefik Proxy title and version 3.8.1. The Traefik Service has only the
+  two edge ports. A temporary route outside `kube-system` could not resolve
+  `api@internal` (`RefNotPermitted`, HTTP 404). The test route and namespace
+  were deleted.
+#### S1 Z-Wave JS UI repair
+
+- Deployed `82c8464d55e6101241b57416e75e16d1c21b1522` on the same branch.
+  The patch changes only the chart's Ingress backend from 8091 to 80. The
+  Helm render and live comparison confirmed that the Service and Deployment
+  did not change. The new Ingress passed a server dry-run. The staged hook
+  passed for the repair file.
+- `gateway-api-crds`, `kube-system`, and `gandazgul` applied the repair
+  revision and were Ready at the same generations. The `zwavejs` HelmRelease
+  was Ready at generation 2; its live Ingress referenced Service port 80.
+- The site returned HTTP 200 with title `Z-Wave JS UI` through both controllers.
+  The repeat [host checks](traefik-host-checklist.md#s1-repair-gandazgul-2026-12-12-lan)
+  matched all 34 hosts other than Flower Shop and all 35 entrypoint redirects.
+  Both Services kept their ready, correctly selected pods and ports. Both edges
+  still served the S0 certificate and the same 34 Forecastle entries. The LAN
+  dashboard and API remained available.
+
+#### Owner-reported S1 checks
+
+On 2026-12-12 the owner confirmed that all [manual S1 checks](#manual-s1-checks)
+matched their expected results on the repaired S1 revision:
+
+- From the LAN on Traefik port 18443, valid Flower Shop credentials returned
+  HTTP 200 and the Flower Shop title. The separate unauthenticated LAN check
+  on nginx port 443 still returned 200.
+- From outside the LAN via the public edge, the dashboard and API returned 403
+  with and without a forged LAN `X-Forwarded-For` address (four requests).
+- From outside the LAN on nginx port 443, Flower Shop returned 401 with a Basic
+  challenge when the request had no credentials.
+
+The live branch and Service recheck still showed the repaired S1 revision,
+nginx on 80/443, and Traefik on 18080/18443. No S2 resources were published.
+
+## S2: move Traefik to the primary ports
+
+Start only after the live S1 gate and explicit maintenance approval. Use the
+same `home` context and deployment branch as S1. Verify no other operator or
+automation will change the branch, Flux suspension fields, or edge Services.
+Have the LAN and off-LAN clients, Flower Shop credentials, and application test
+data ready for S2, rollback, and the second S2. Do not change either port
+forward during the sequence. During rollback, test the dashboard on 18443 again.
+
+Expect an interruption when neither controller owns 80/443. Both Services can
+briefly use 18080/18443. Do not probe those ports for acceptance until the
+Services have separate ports again. Flower Shop can remain unavailable until
+its Flux Kustomization applies the correct route for the stage.
+
+### Set up the maintenance gates
+
+Run the blocks in the same Bash shell. Record the redacted output and its UTC
+time at every gate. Keep a copy of these commands outside the checkout: the
+rollback commit restores the S1 documentation as well as the manifests.
+
+```bash
+set -eo pipefail
+: "${S1_BRANCH:?Set the deployed S1 branch}"
+S1_SHA=82c8464d55e6101241b57416e75e16d1c21b1522
+k=(kubectl --context home --request-timeout=20s)
+f=(flux --context home --timeout=10m)
+ks=(-n kube-system)
+[ "$(git branch --show-current)" = "${S1_BRANCH}" ]
+"${k[@]}" "${ks[@]}" get ks gandazgul -o json |
+  jq -e '.spec.path == "./clusters/gandazgul/"'
+
+source_is() {
+  "${k[@]}" "${ks[@]}" get gitrepository k8s-infrastructure -o json |
+    jq -e --arg b "${S1_BRANCH}" --arg sha "$1" '
+      select(.spec.ref == {branch:$b} and .metadata.generation == .status.observedGeneration and
+        any(.status.conditions[]; .type == "Ready" and .status == "True") and
+        .status.artifact.revision == ($b + "@sha1:" + $sha)) |
+      {generation:.metadata.generation,revision:.status.artifact.revision}'
+}
+
+ready_at() {
+  "${k[@]}" -n "$1" get "$2" "$3" -o json |
+    jq -e --arg rev "${4:-}" '
+      .metadata.generation as $gen |
+      select(.spec.suspend != true and $gen == .status.observedGeneration and
+        any(.status.conditions[]; .type == "Ready" and .status == "True" and .observedGeneration == $gen) and
+        ($rev == "" or .status.lastAppliedRevision == $rev)) |
+      {name:.metadata.name,generation:.metadata.generation,observed:.status.observedGeneration,
+       revision:(.status.lastAppliedRevision // .status.lastAttemptedRevision),ready:true}'
+}
+
+edge_service() {
+  local service=$1 http=$2 https=$3 selector uids target_ports
+  if [ "${service}" = traefik ]; then
+    target_ports='[["web",8000],["websecure",8443]]'
+  else
+    target_ports='[["http",80],["https",443]]'
+  fi
+  selector=$("${k[@]}" "${ks[@]}" get svc "${service}" -o json |
+    jq -er --argjson http "${http}" --argjson https "${https}" --argjson targets "${target_ports}" '
+      select(.spec.type == "NodePort" and .spec.externalIPs == ["10.1.1.2"] and
+        .spec.externalTrafficPolicy == "Local" and
+        ([.spec.ports[].port] | sort) == [$http,$https] and
+        ([.spec.ports[].targetPort] | sort) == ($targets | map(.[0]) | sort) and
+        .spec.selector["app.kubernetes.io/name"] == (if .metadata.name == "traefik" then "traefik" else "ingress-nginx" end)) |
+      .spec.selector | to_entries | map(.key+"="+.value) | join(",")')
+  uids=$("${k[@]}" "${ks[@]}" get pods -l "${selector}" -o json |
+    jq -c '[.items[] | select(.spec.nodeName == "k8s-control-plane" and
+      any(.status.conditions[]; .type == "Ready" and .status == "True")) | .metadata.uid]')
+  "${k[@]}" "${ks[@]}" get endpointslice -l "kubernetes.io/service-name=${service}" -o json |
+    jq -e --argjson uids "${uids}" --argjson targets "${target_ports}" '
+      [.items[] | select(any(.endpoints[]; .conditions.ready)) |
+       select(([.ports[] | [.name,.port]] | sort) == $targets) | .endpoints[] | select(.conditions.ready)] |
+      select(length > 0 and all(.[]; .conditions.serving and .targetRef.kind == "Pod" and
+        .nodeName == "k8s-control-plane" and (.targetRef.uid as $uid | $uids | index($uid) != null))) |
+      map(.targetRef.name)'
+  "${k[@]}" "${ks[@]}" get svc "${service}" -o json |
+    jq '{name:.metadata.name,selector:.spec.selector,ports:.spec.ports}'
+}
+
+edge_owners() {
+  "${k[@]}" get svc -A -o json | jq -ec --arg primary "$1" --arg side "$2" '
+    [.items[] as $svc | $svc.spec.ports[] |
+     select(.nodePort == 18080 or .nodePort == 18443 or
+       ((($svc.spec.externalIPs // []) | index("10.1.1.2")) != null and
+        (.port == 80 or .port == 443 or .port == 18080 or .port == 18443))) |
+     [$svc.metadata.namespace,$svc.metadata.name,.port]] | sort |
+    select(. == ([["kube-system",$primary,80],["kube-system",$primary,443],
+                  ["kube-system",$side,18080],["kube-system",$side,18443]] | sort))'
+}
+
+wait_skip() {
+  local controller=$1 ns=$2 name=$3 found deadline=$((SECONDS+600))
+  while (( SECONDS < deadline )); do
+    found=$("${k[@]}" -n flux-system logs "deployment/${controller}" --since-time="${SINCE}" |
+      jq -Rrc --arg ns "${ns}" --arg name "${name}" '
+        fromjson? | select(.namespace == $ns and .name == $name and
+          (.msg | ascii_downcase) == "reconciliation is suspended for this object") |
+        {ts,namespace,name,reconcileID}') || return 1
+    if [ -n "${found}" ]; then printf '%s\n' "${found}"; return 0; fi
+    sleep 3
+  done
+  printf 'No suspension acknowledgement for %s/%s\n' "${ns}" "${name}" >&2
+  return 1
+}
+
+suspend_stage() {
+  SINCE=$(date -u +%FT%TZ)
+  "${f[@]}" "${ks[@]}" suspend helmrelease ingress-nginx traefik
+  "${f[@]}" -n default suspend kustomization flower-shop
+  # These requests wake a controller even if the resource was already suspended.
+  "${k[@]}" "${ks[@]}" annotate --overwrite hr ingress-nginx traefik "reconcile.fluxcd.io/requestedAt=${SINCE}"
+  "${k[@]}" -n default annotate --overwrite ks flower-shop "reconcile.fluxcd.io/requestedAt=${SINCE}"
+  wait_skip helm-controller kube-system ingress-nginx
+  wait_skip helm-controller kube-system traefik
+  wait_skip kustomize-controller default flower-shop
+  "${k[@]}" "${ks[@]}" get hr ingress-nginx traefik -o json |
+    jq -e '.items | select(length == 2 and all(.[]; .spec.suspend == true)) |
+      map({name:.metadata.name,generation:.metadata.generation,observed:.status.observedGeneration,suspend:.spec.suspend})'
+  "${k[@]}" -n default get ks flower-shop -o json |
+    jq -e 'select(.spec.suspend == true) |
+      {name:.metadata.name,generation:.metadata.generation,observed:.status.observedGeneration,revision:.status.lastAppliedRevision,suspend:.spec.suspend}'
+}
+```
+
+Flux processes each resource key serially. A new log entry for that key saying
+it skipped the reconciliation establishes that any prior reconciliation has
+returned. `spec.suspend: true` by itself does not establish this. Do not wait
+for `observedGeneration` to include the suspension patch: the controllers skip
+it. If a log or command cannot prove a gate, stop; do not publish or resume the
+next resource.
+
+### Publish one stage and check the suspended specs
+
+```bash
+publish_stage() {
+  local prior=$1 next=$2 remote
+  source_is "${prior}"
+  remote=$(git ls-remote --exit-code origin "refs/heads/${S1_BRANCH}" | cut -f1)
+  [ "${remote}" = "${prior}" ]
+  [ "$(git rev-parse HEAD)" = "${next}" ]
+  [ "$(git rev-parse HEAD^)" = "${prior}" ]
+  git push origin "HEAD:refs/heads/${S1_BRANCH}"
+  "${f[@]}" "${ks[@]}" reconcile source git k8s-infrastructure
+  source_is "${next}"
+  TARGET_REVISION="${S1_BRANCH}@sha1:${next}"
+  "${f[@]}" "${ks[@]}" reconcile kustomization gateway-api-crds
+  ready_at kube-system ks gateway-api-crds "${TARGET_REVISION}"
+  # Queue the parent. Do not block on its Traefik health check yet.
+  "${k[@]}" "${ks[@]}" annotate --overwrite ks kube-system "reconcile.fluxcd.io/requestedAt=$(date -u +%FT%TZ)"
+}
+
+staged_specs() {
+  local th=$1 ts=$2 nh=$3 ns=$4 deadline=$((SECONDS+600)) state gate
+  while (( SECONDS < deadline )); do
+    state=$("${k[@]}" "${ks[@]}" get ks kube-system -o json) || return 1
+    gate=$("${k[@]}" "${ks[@]}" get hr traefik ingress-nginx -o json) || return 1
+    if jq -e --arg rev "${TARGET_REVISION}" '.status.lastAttemptedRevision == $rev' <<< "${state}" >/dev/null &&
+      jq -e --argjson th "${th}" --argjson ts "${ts}" --argjson nh "${nh}" --argjson ns "${ns}" '
+        .items | length == 2 and all(.[]; .spec.suspend == true) and
+        any(.[]; .metadata.name == "traefik" and .spec.values.ports.web.exposedPort == $th and
+          .spec.values.ports.websecure.exposedPort == $ts) and
+        any(.[]; .metadata.name == "ingress-nginx" and
+          (if $nh == 80 then (.spec.values.controller.service.ports == null and
+            .spec.values.defaultBackend.enabled == true and .spec.values.controller.config["custom-http-errors"] != null)
+           else (.spec.values.controller.service.ports == {http:$nh,https:$ns} and
+            (.spec.values.defaultBackend.enabled // false) == false and .spec.values.controller.config["custom-http-errors"] == null) end))' \
+        <<< "${gate}" >/dev/null; then
+      jq '{generation:.metadata.generation,observed:.status.observedGeneration,attempted:.status.lastAttemptedRevision,applied:.status.lastAppliedRevision}' <<< "${state}"
+      jq '.items[] | {name:.metadata.name,generation:.metadata.generation,observed:.status.observedGeneration,
+        suspend:.spec.suspend,ports:(.spec.values.ports // .spec.values.controller.service.ports),
+        defaultBackend:.spec.values.defaultBackend.enabled}' <<< "${gate}"
+      "${k[@]}" -n default get ks flower-shop -o json |
+        jq -e 'select(.spec.suspend == true) |
+          {generation:.metadata.generation,observed:.status.observedGeneration,applied:.status.lastAppliedRevision,suspend:.spec.suspend}'
+      return
+    fi
+    sleep 3
+  done
+  printf 'The expected suspended specs were not observed for %s\n' "${TARGET_REVISION}" >&2
+  return 1
+}
+
+resume_flower_shop() {
+  "${f[@]}" "${ks[@]}" reconcile kustomization kube-system
+  ready_at kube-system ks kube-system "${TARGET_REVISION}"
+  "${f[@]}" "${ks[@]}" reconcile kustomization gandazgul
+  ready_at kube-system ks gandazgul "${TARGET_REVISION}"
+  "${f[@]}" -n default resume kustomization flower-shop
+  ready_at default ks flower-shop "${TARGET_REVISION}"
+}
+```
+
+### First S2 cutover
+
+Review and commit the complete S2 changes locally as one deployment commit if
+not already committed. Use `git diff "${S1_SHA}" HEAD` to review it. Do not push
+it before `suspend_stage` has passed. Evidence-only changes can follow final
+testing. At the first cutover, nginx must move first.
+
+```bash
+cutover_s2() {
+  local prior=$1 next=$2 old_ingress
+  source_is "${prior}"
+  edge_owners ingress-nginx-controller traefik
+  suspend_stage
+  publish_stage "${prior}" "${next}"
+  staged_specs 80 443 18080 18443
+  edge_owners ingress-nginx-controller traefik
+
+  "${f[@]}" "${ks[@]}" resume helmrelease ingress-nginx
+  ready_at kube-system hr ingress-nginx
+  edge_service ingress-nginx-controller 18080 18443
+  # nginx has released 80/443; Traefik is still suspended on the side ports.
+  edge_service traefik 18080 18443
+  "${f[@]}" "${ks[@]}" resume helmrelease traefik
+  ready_at kube-system hr traefik
+  edge_service traefik 80 443
+  edge_owners traefik ingress-nginx-controller
+
+  resume_flower_shop
+  old_ingress=$("${k[@]}" -n default get ingress flower-shop --ignore-not-found -o name)
+  [ -z "${old_ingress}" ]
+  kubectl --context home -n default wait --timeout=2m \
+    --for='jsonpath={.status.parents[0].conditions[?(@.type=="ResolvedRefs")].status}=True' httproute/flower-shop
+  "${k[@]}" -n default get httproute flower-shop -o json |
+    jq -e '.metadata.generation as $g | .status.parents[] |
+      select(.controllerName == "traefik.io/gateway-controller" and
+        .parentRef.namespace == "kube-system" and .parentRef.name == "traefik" and .parentRef.sectionName == "websecure" and
+        (.conditions as $c | all("Accepted", "ResolvedRefs"; . as $t |
+          any($c[]; .type == $t and .status == "True" and .observedGeneration == $g)))) |
+      {parentRef,conditions:[.conditions[]|{type,status,observedGeneration}]}'
+  [ "$("${k[@]}" -n default get secret flower-shop-auth -o go-template='{{range $key, $_ := .data}}{{$key}} {{end}}')" = 'users ' ]
+}
+
+S2_SHA=$(git rev-parse HEAD)
+ACTIVE_S2_SHA=${S2_SHA}
+cutover_s2 "${S1_SHA}" "${ACTIVE_S2_SHA}"
+```
+
+Repeat the [host checklist](traefik-host-checklist.md) and check the dashboard
+from the LAN and off-LAN on 443. Check the current Gateway and dashboard route
+conditions as at S1. Forecastle must still show all 34 entries, with just one
+Flower Shop entry and the same URL. Confirm HTTP 301 or 308 redirects to HTTPS
+on the external port and the original leaf fingerprint. On Flower Shop check
+401 with a Basic challenge for missing and invalid credentials, on and off the
+LAN, also with a forged LAN forwarded address. Valid credentials must return
+the app. Send a known-valid app request below the cap and an authenticated
+request above 131072 bytes; confirm 413 comes from the edge by checking the
+controller and upstream evidence for that request. Use disposable app data.
+Also verify a >1 GiB upload, a >60-second upload, Home Assistant live WebSocket
+state, Outline collaboration, and BookOrbit Kobo sync through the primary
+edge. Confirm application-side completion and remove test data.
+
+### Roll back, verify S1, and return to S2
+
+Use the rollback if an S2 gate fails after publication. Also run it after a
+successful first S2 acceptance. Do not force-move the branch or revert the
+Z-Wave JS UI repair. If publication failed, first confirm both the remote ref
+and live source are still on S1. If they are, do not create a rollback commit;
+check the S1 specs are intact and resume Traefik, nginx, then Flower Shop with
+the same readiness and port checks. If the remote points to S2 but the source
+has not fetched it yet, keep all three resources suspended and reconcile the
+source before reverting S2. If the remote or source points elsewhere, stop and
+identify that revision before changing the cluster or branch.
+
+```bash
+source_is "${ACTIVE_S2_SHA}"
+suspend_stage
+[ "$(git rev-parse HEAD)" = "${ACTIVE_S2_SHA}" ]
+git revert --no-edit "${ACTIVE_S2_SHA}"
+ROLLBACK_SHA=$(git rev-parse HEAD)
+git diff --exit-code "${S1_SHA}" "${ROLLBACK_SHA}"
+publish_stage "${ACTIVE_S2_SHA}" "${ROLLBACK_SHA}"
+staged_specs 18080 18443 80 443
+
+# Traefik must release 80/443 before nginx can return to them.
+"${f[@]}" "${ks[@]}" resume helmrelease traefik
+ready_at kube-system hr traefik
+edge_service traefik 18080 18443
+"${f[@]}" "${ks[@]}" resume helmrelease ingress-nginx
+ready_at kube-system hr ingress-nginx
+edge_service ingress-nginx-controller 80 443
+edge_owners ingress-nginx-controller traefik
+
+resume_flower_shop
+"${k[@]}" -n default get ingress flower-shop -o name
+old_route=$("${k[@]}" -n default get httproute flower-shop --ignore-not-found -o name)
+[ -z "${old_route}" ]
+[ "$("${k[@]}" -n default get secret flower-shop-auth -o go-template='{{range $key, $_ := .data}}{{$key}} {{end}}')" = 'auth ' ]
+```
+
+Repeat the full S1 gate, including nginx Flower Shop access on and off the LAN,
+Traefik side-port Flower Shop with valid credentials, Forecastle, TLS, host
+checks, and the dashboard boundary. Record results. Only after S1 passes,
+restore the S2 commit's tree and repeat the same cutover gates:
+
+```bash
+git revert --no-edit "${ROLLBACK_SHA}"
+git diff --exit-code "${S2_SHA}" HEAD
+ACTIVE_S2_SHA=$(git rev-parse HEAD)
+cutover_s2 "${ROLLBACK_SHA}" "${ACTIVE_S2_SHA}"
+```
+
+Repeat all S2 checks. Record source revisions, suspension acknowledgements,
+observed generations, Service ownership at each release, and live pass/fail
+evidence for the two S2 runs and rollback. Do not use success in the final state
+to infer the transition order.
+
+### S2 pre-deployment checks — 2026-12-12
+
+- **Pass:** Traefik 43.2.0 rendered only the Service port and redirect changes
+  between stages. Both renders retained the pinned v3.8.1 image, provider
+  arguments, zero default body cap, timeouts, TLS, RBAC, and LAN dashboard.
+  nginx 4.12.0 retained the controller, IngressClass and admission webhook
+  without the custom error backend at S2.
+- **Pass:** Both cluster app trees, recursive Flux roots, all 27 generic
+  overlays, and strict gandazgul substitutions built. The other 26 generic
+  overlay renders were unchanged. Flower Shop retained its Service,
+  Deployment and storage configuration. Its S2 render has one HTTPRoute
+  and no Ingress, with Basic auth before the request cap. A reverse patch in
+  a temporary copy restored the exact S1 Flower Shop render and edge specs.
+- **Pass:** On `home`, Traefik's 37 non-secret chart objects passed server
+  dry-run with `helm-controller` as the field manager. The nginx Service
+  passed with a dry-run of Helm's client-side three-way patch; the other 18
+  nginx objects passed admission in dry-run. A generic server-side apply
+  of the port changes produced duplicate port names because it did not
+  remove ports managed by the live Helm release. Both Flower Shop Middleware
+  objects, its HTTPRoute, and the two HelmRelease specs passed server dry-run.
+- **Pass:** The runbook's read-only source, readiness, Service selector and
+  EndpointSlice checks passed against the running S1 revision. No S2 commit
+  was published and no resources were suspended or changed.
