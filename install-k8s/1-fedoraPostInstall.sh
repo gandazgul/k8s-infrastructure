@@ -18,6 +18,12 @@ sudo systemctl enable fail2ban
 sudo systemctl restart fail2ban
 sudo fail2ban-client status sshd
 
+# Needs a login key of an allowed type (ssh-mldsa44-ed25519, ecdsa-sha2-nistp384
+# or ssh-ed25519) in ~/.ssh/authorized_keys, or it stops before it changes sshd.
+# The steps before this one are safe to run again. See ssh/README.md.
+printf "\nInstall the Strict sshd config ===================================================================\n"
+./ssh/apply-ssh-config.sh || exit 1
+
 echo -n "Do you wish to setup the HDD mounts? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
