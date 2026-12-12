@@ -22,6 +22,8 @@ The Fedora host runs a post-quantum sshd config (Strict). `install-k8s/1-fedoraP
 needs Fedora 45 or later and an allowed login key in `~/.ssh/authorized_keys`. See
 [SSH config for the Fedora host](install-k8s/ssh/README.md).
 
+The [Synology NAS emergency mirror](install-k8s/rene-nas-rsync/README.md) runs on the home control plane with systemd, independently of Flux.
+
 
 
 ## What is YASR? I see it mentioned everywhere
