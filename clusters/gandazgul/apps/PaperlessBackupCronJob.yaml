@@ -24,9 +24,9 @@ spec:
         - op: add
           path: /spec/jobTemplate/spec/template/spec/volumes/-
           value:
-            name: yasr-volume
+            name: main-volume
             persistentVolumeClaim:
-              claimName: yasr-volume
+              claimName: main-volume
       target:
         kind: CronJob
     - patch: |
@@ -57,16 +57,19 @@ spec:
               value: /backups
             - name: BACKUP_NAME
               value: paperless
+            # Keep one dump. The script deletes dumps older than 1 day only after
+            # it writes a new one. The rdiff-backup job keeps the history of
+            # /media/main, so older dumps stay in /media/backup.
             - name: RETENTION_DAYS
-              value: "30"
+              value: "0"
       target:
         kind: CronJob
     - patch: |
         - op: add
           path: /spec/jobTemplate/spec/template/spec/containers/0/volumeMounts/-
           value:
-            name: yasr-volume
+            name: main-volume
             mountPath: /backups
-            subPath: configs/paperless/database-backups
+            subPath: gandazgul/db-backups/paperless
       target:
         kind: CronJob
