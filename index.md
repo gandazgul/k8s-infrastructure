@@ -173,9 +173,12 @@ DNF5 (Fedora 41 and later). DNF5 does not accept `--disableexcludes`.
    `[upgrade/successful] SUCCESS! Your cluster was upgraded to "v1.XY.x". Enjoy!`
 5. Drain the node
    `kubectl drain k8s-master --ignore-daemonsets --delete-emptydir-data`
-6. Upgrade kubelet, kubectl and CRI-O
+6. Upgrade kubelet, kubectl, cri-tools and CRI-O
    `sudo dnf install -y kubelet-'1.XY.x-*' kubectl-'1.XY.x-*' --setopt=disable_excludes=kubernetes`
+   `sudo dnf upgrade -y cri-tools --setopt=disable_excludes=kubernetes`
    `sudo dnf upgrade -y cri-o`
+   The cri-tools patch version is not the same as the Kubernetes patch version,
+   so do not give a version. The repo has only the new minor version.
 7. Restart CRI-O and the kubelet:
    1. `sudo systemctl daemon-reload`
    2. `sudo systemctl restart crio kubelet`
