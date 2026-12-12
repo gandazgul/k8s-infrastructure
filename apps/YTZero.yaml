@@ -2,11 +2,11 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: tubesync
+  name: ytzero
   namespace: default
 spec:
   interval: 1h
-  path: ./apps/generic/overlays/tubesync/
+  path: ./apps/generic/overlays/ytzero/
   prune: true
   sourceRef:
     kind: GitRepository
@@ -15,7 +15,7 @@ spec:
   healthChecks:
     - apiVersion: apps/v1
       kind: Deployment
-      name: tubesync
+      name: ytzero
       namespace: default
   postBuild:
     substituteFrom:

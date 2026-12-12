@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: codex
 spec:
+  strategy:
+    type: Recreate
   template:
     spec:
       containers:

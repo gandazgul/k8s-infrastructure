@@ -28,8 +28,8 @@ resources:
   - ../../../apps/Prowlarr.yaml
   - ../../../apps/Radarr.yaml
   - ../../../apps/Sonarr.yaml
-  # - ../../../apps/TubeSync.yaml
   - ../../../apps/Tdarr.yaml
+  - ../../../apps/YTZero.yaml
   # Plex runs on the Mac; retain the source data on yasr-volume for rollback.
   # - ../../../apps/Plex.yaml
   - ../../../apps/RDiffWeb.yaml
