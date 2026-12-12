@@ -7,7 +7,7 @@ spec:
     spec:
       containers:
         - name: container
-          image: docker.io/ajslater/codex:latest
+          image: ghcr.io/ajslater/codex:latest
           imagePullPolicy: Always
           volumeMounts:
             - name: yasr-volume
@@ -16,15 +16,33 @@ spec:
             - name: main-volume
               mountPath: /comics
               subPath: public/Books/
+          # Codex compresses a backup of the database and runs migrations at
+          # start. This takes many minutes. The startup probe gives it up to
+          # 30 minutes before the liveness probe starts.
+          startupProbe:
+            httpGet:
+              scheme: HTTP
+              path: /
+              port: http
+            timeoutSeconds: 10
+            periodSeconds: 10
+            failureThreshold: 180
           livenessProbe:
             httpGet:
               scheme: HTTP
               path: /
               port: http
-            initialDelaySeconds: 300
+            initialDelaySeconds: 0
             timeoutSeconds: 10
             periodSeconds: 10
             failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 250Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
           env:
             - name: PUID
               value: "1000"
