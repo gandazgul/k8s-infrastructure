@@ -796,3 +796,136 @@ Shop. Through Traefik, POST `/healthz` returned 200 `OK` for 1024 bytes and
 seconds, Home Assistant live updates, Outline collaboration, and BookOrbit
 Kobo sync all passed. The owner confirmed app-side completion and removal
 of disposable test data.
+
+## Standard app route batches on gandazgul
+
+The four batches start from verified S2 `ca4382b`. On context `home`, Flux
+source `kube-system/k8s-infrastructure` watches
+`worktree/migrate-ingress-nginx-to-traefik-gateway-api-tra-99718de3` on
+`origin`. Confirm the live source branch and full artifact revision before
+using this procedure. The local worktree and Epic branch are not the source
+of the staging deployment. Traefik owns 80/443 at `10.1.1.2`. The
+`ingress-nginx-controller` Service stays on 18080/18443. Do not change the
+port assignments, force-push, or publish a batch to `main` or `stable/rafag`.
+
+### Verify a batch
+
+1. Before publication, record the last verified source revision and capture
+   `kubectl --context home get ingress,httproute -A -o json`. Build both
+   cluster app trees and all 27 generic overlays. Expand the affected Flux
+   Kustomizations with `--strict-substitute` on gandazgul. Use non-secret
+   representative substitutions for offline rafag builds. Render touched
+   Helm releases with the effective chart version and post-renderer. Check
+   that each route uses a local Service name and numeric Service port. Run a
+   server dry-run of the routes on `home`; do not log substituted secrets.
+2. Publish one commit to the confirmed staging branch. The commit must remove
+   each old Ingress source and add its replacement route together. Reconcile
+   the Git source, then the owners below. Confirm the source artifact and
+   each affected Kustomization's `lastAppliedRevision` match the published
+   SHA. Check `Ready=True` at the current generation for each Kustomization
+   and HelmRelease. For Helm releases, also check the deployed chart version
+   and the new exposure configuration.
+3. Compare the live routing inventory with the prior snapshot. Confirm that
+   migrated hosts have no Ingress and exactly one HTTPRoute on
+   `kube-system/traefik`, section `websecure`. Check current `Accepted=True`
+   and `ResolvedRefs=True` for those routes and `Programmed=True` on the
+   listener. Confirm that non-batch hosts kept their sources. Run the
+   [direct host checks](traefik-host-checklist.md#standard-app-batches-gandazgul-lan),
+   including all 35 certificate checks and the 34 Forecastle name and URL
+   comparisons. A passing request alone does not prove that the new route
+   serves it.
+4. For the generic batch, repeat Kobo sync, two-client Outline edits, an
+   Immich upload that takes more than 60 seconds, and the authenticated
+   Flower Shop checks. Use the [Flower Shop body-size probes](#first-s2-cutover)
+   and compare them with direct Service requests. At the Harbor gate, check
+   the ready proxy endpoint, portal, API ping, and registry challenge. From
+   the LAN, log in to `harbor.dumbhome.uk` with Podman. In a writable project,
+   push a disposable image with one layer over 100 MB after compression (for
+   example, a `FROM scratch` image that copies 128 MiB of random data). Use
+   `podman push --digestfile` to record the digest, then pull
+   `<repository>@<digest>`, preferably from a client without the layer cached.
+   Delete the disposable artifact. Record owner results separately from direct
+   checks and omit credentials and payloads.
+
+| Batch | Owners to check after the source and root Kustomizations |
+| --- | --- |
+| Charts | HelmReleases `default/forecastle`, `default/headlamp`, `default/seerr`; Flaresolverr is rafag-only |
+| Generic | All enabled `default` Kustomizations with a path under `apps/generic/overlays/`, including Samba and Flower Shop |
+| Monitoring | `monitoring` Kustomizations `kube-prometheus-crds`, `alertmanager`, `grafana`, and `prometheus` |
+| Harbor | HelmRelease `kube-system/harbor`; chart proxy Service `harbor` must have a ready EndpointSlice endpoint on 8080 |
+
+### Revert one batch
+
+1. Stop publication. Confirm `home` still watches the staging branch above.
+   Verify that the failed revision is the remote staging tip and the Flux
+   artifact. On a clean checkout of that tip, use `git revert <failed-sha>`
+   to make an inverse commit. Review `git diff <last-good-sha> HEAD`: its
+   output must be empty for a direct revert of that failed tip. If the remote
+   tip changed, stop and review which changes need to stay before reverting.
+   Publish the inverse commit as a fast-forward to the same staging branch.
+   Do not run the S2 port-swap rollback for an app route failure.
+2. Fetch the revert and reconcile the roots:
+
+   ```bash
+   set -eo pipefail
+   f=(flux --context home --timeout=10m)
+   "${f[@]}" -n kube-system reconcile source git k8s-infrastructure
+   "${f[@]}" -n kube-system reconcile kustomization gateway-api-crds
+   "${f[@]}" -n kube-system reconcile kustomization kube-system
+   "${f[@]}" -n kube-system reconcile kustomization gandazgul
+   ```
+
+   Reconcile the affected owners from the table if needed. Use
+   `flux reconcile kustomization` for directory owners and
+   `flux reconcile helmrelease` for chart owners, with `--context home` and
+   the owner's namespace. Wait for the revert artifact and current readiness.
+3. Compare the live inventory and discovery sources to the last verified
+   batch. The restored Ingresses must be present and the routes from the
+   failed batch absent. Flower Shop must still have only its protected
+   route. For a Harbor revert, verify that `harbor-ingress` returned and the
+   `harbor` HTTPRoute is gone. Check the Harbor release and the existing
+   bound claim; do not reinstall the release or delete storage. Repeat the
+   portal and registry checks. Run the full direct host checklist, compare
+   the Gateway leaf and Forecastle entries, and verify the primary and side
+   port assignments before trying again.
+
+### Verification record
+
+The [host checklist](traefik-host-checklist.md#standard-app-batches-gandazgul-lan)
+records the four revisions, live responses, and owner results. The affected
+Flux owners were current and Ready on their batch revisions. Neither `main`
+nor `stable/rafag` moved.
+
+- **Charts:** Forecastle 2.1.4 rendered `forecastle:80`; Headlamp 0.40.0
+  rendered `headlamp:4466`; Seerr 3.9.1 rendered `seerr:80`. None rendered
+  an Ingress. Forecastle retained its three discovery namespaces and the
+  configured Plex link. The route ports match the rendered Services, not
+  their container ports.
+- **Generic:** All 27 before/after overlay renders kept the non-routing
+  objects. The strict gandazgul builds checked 18 enabled owners and 18 routes
+  (17 replacements plus Flower Shop; Samba has none). Flower Shop's admitted
+  route spec matched S2. The Transmission root redirect has no backend;
+  forwarding uses `transmission:9091`, while Mousehole uses `transmission:5010`.
+- **Monitoring:** The effective renders kept the non-routing objects and
+  existing discovery annotations. The three routes point to
+  `alertmanager-main:9093`, `grafana:3000`, and `prometheus-k8s:9090` in
+  `monitoring`. TLS now comes from the Gateway, not `grafana-tls`. The first
+  candidate `c20a4bc` included two unrelated documentation files. Revert
+  `03b2971` restored the generic tree, inventory, 35 host responses, leaf
+  certificate, and Forecastle entries before the monitoring-only `7b80d9c`.
+- **Harbor:** Chart 1.16.2 (Harbor 2.12.2) kept its release identity and
+  database post-renderer. The chart proxy is internal nginx, not the
+  ingress-nginx controller. Traefik terminates TLS and forwards plain HTTP
+  to the `harbor:80` ClusterIP Service, which selects `harbor-nginx` on
+  8080. The HTTPS external URL, seven existing component identities and
+  images, bound claim, and persistent mounts matched the prior revision.
+
+Both cluster app trees and all 27 generic overlays built at each batch.
+Effective routes passed server dry-run against the Gateway API schema on
+`home`. The rafag checks were static only: 11 enabled generic owners rendered
+12 routes, including the `Exact` match for
+`/.well-known/appspecific/com.tesla.3p.public-key.pem` on `tesla-public-key:80`,
+not the host root. Flaresolverr rendered one route to `flaresolverr:8191` and
+no Ingress with chart 2.6.0 resolved from its unchanged `>=2.0.1` OCI policy.
+The rafag Forecastle, monitoring, and Harbor renders used representative
+values. Rafa's live checklist is for the final Epic tree.

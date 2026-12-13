@@ -1,8 +1,8 @@
 # Traefik host checklist
 
 Use this list with the [edge operations note](traefik-operations.md). Repeat the
-checks at S1, S2, the rollback to S1, and the second cutover to S2. Rafa must
-capture a separate live inventory before deploying the final Epic revision.
+checks at each edge stage, after each route batch, and after a rollback. Rafa
+must capture a separate live inventory before deploying the final Epic revision.
 
 ## S0: gandazgul, 2026-12-12
 
@@ -170,3 +170,54 @@ UI returned 200 with its title throughout. The stage differences are below.
 Forecastle lists Flower Shop once at `https://flowers.dumbhome.uk` in each
 stage. For off-LAN access, authenticated requests, upload, and live app
 checks, see [edge operations](traefik-operations.md).
+
+## Standard app batches: gandazgul (LAN)
+
+On 2026-12-13 UTC, each batch used direct requests to `10.1.1.2:443` with the
+original host and SNI. All 35 hosts matched the S2 paths, app responses, and
+redirect destinations.
+All 35 HTTP probes on port 80 redirected to the original host on HTTPS without
+an internal port. Each host served the leaf from
+`kube-system/internal-ingress-cert`. `websecure` was programmed. Each converted
+host had no Ingress and one route on `websecure` with current `Accepted=True`
+and `ResolvedRefs=True`. Other routing sources matched the prior batch.
+
+| Batch revision | Hosts converted | Live Ingresses / HTTPRoutes | Forecastle changes from the previous batch |
+| --- | --- | --- | --- |
+| `d2703c21d4024175baf0c4f7aefbd655091f7cff` | Forecastle, Headlamp, Seerr | 31 / 5 | Headlamp and Seerr now come from HTTPRoute |
+| `3a0116f93bcc5cf3874f1c4237e743daf1b38e43` | 17 generic hosts, including gandazgul Immich and Mousehole | 14 / 22 | 16 listed generic apps now come from HTTPRoute |
+| `7b80d9c423447e8f68b74e1dbe29113feafe79d4` | Alertmanager, Grafana, Prometheus | 11 / 25 | All three monitoring entries now come from HTTPRoute |
+| `4e1e40087a03270dcfc21ac66b6b28be769c545e` | Harbor | 10 / 26 | Harbor now comes from HTTPRoute |
+
+HTTPRoute counts include the pre-existing Traefik dashboard and Flower Shop
+routes. All batches returned the same 34 unique Forecastle name and URL pairs
+as S2: configured Plex at `https://app.plex.tv/desktop/`, one Flower Shop at
+`https://flowers.dumbhome.uk`, and no entries for Forecastle or Outline. The
+remaining compatibility hosts are `budget`, `configs`, `ha`, `movies`, `pass`,
+`paperless`, `resilio`, `seedbox`, `tv`, and `zwave` under `dumbhome.uk`.
+
+### Direct application checks
+
+- Seerr returned a JSON application `404` for a missing API path. An unclaimed
+  host returned Traefik's plain-text `404 page not found`.
+- Transmission returned `302` to `/transmission/web/`, then its UI returned
+  `200`. Mousehole returned `302` to `/web`, then its own UI returned `200`.
+- Flower Shop had one route, with Basic auth before the 131072-byte body limit.
+  An unauthenticated request returned a `401` Basic challenge. Direct Service
+  requests to `POST /healthz` returned `200 OK` for both test sizes.
+- Harbor's portal returned `200`. `/api/v2.0/ping` returned `200 Pong`. `/v2/`
+  returned the expected `401` Bearer challenge with the HTTPS token URL. This
+  checks the registry endpoint, not authenticated access.
+
+### Owner-confirmed checks
+
+- On `3a0116f`, Kobo sync completed and Outline edits appeared in both clients.
+  An Immich upload took more than 60 seconds and the assets appeared, although
+  the app did not show a completion message. Valid credentials opened Flower
+  Shop. Through the edge, `POST /healthz` returned `200 OK` for 1024 bytes and
+  `413` for 131073 bytes.
+- On `4e1e400`, Harbor login, push of a disposable image with a layer over
+  100 MB, pull by the recorded digest, and artifact cleanup succeeded.
+
+See [batch verification and recovery](traefik-operations.md#standard-app-route-batches-on-gandazgul)
+for Flux checks, rollback, and rafag static results.

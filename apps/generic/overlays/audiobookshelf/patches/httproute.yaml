@@ -1,5 +1,5 @@
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
   name: audiobookshelf
   annotations:
@@ -7,3 +7,4 @@ metadata:
     forecastle.stakater.com/group: "Media"
     forecastle.stakater.com/expose: "true"
     forecastle.stakater.com/icon: "https://${AUDIOBOOKSHELF_SUBDOMAIN:=read}.${CLUSTER_DOMAIN_NAME}/audiobookshelf/_nuxt/img/icon.d3d4aef.svg"
+    forecastle.stakater.com/url: "https://${AUDIOBOOKSHELF_SUBDOMAIN:=read}.${CLUSTER_DOMAIN_NAME}/"

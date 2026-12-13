@@ -1,11 +1,12 @@
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: drawing-game
+  name: berenstain-bears
   annotations:
-    forecastle.stakater.com/appName: "Our Drawing World"
+    forecastle.stakater.com/appName: "Berenstain Bears"
     forecastle.stakater.com/expose: "true"
     forecastle.stakater.com/group: "Games"
     # yamllint disable-line rule:line-length
     forecastle.stakater.com/icon: "https://raw.githubusercontent.com/phaserjs/phaser/master/.github/phaser-logo.png"
+    forecastle.stakater.com/url: "https://bears.${CLUSTER_DOMAIN_NAME}/"
