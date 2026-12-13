@@ -5,10 +5,16 @@ metadata:
   namespace: kube-system
 spec:
   dependsOn:
-    - name: sealed-secret
+  - name: gateway-api-crds
+  - name: sealed-secret
   interval: 10m0s
   path: ./infrastructure/kube-system/
   prune: true
+  healthChecks:
+  - apiVersion: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: traefik
+    namespace: kube-system
   sourceRef:
     kind: GitRepository
     name: k8s-infrastructure

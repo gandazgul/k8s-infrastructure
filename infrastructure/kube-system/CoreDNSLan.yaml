@@ -90,9 +90,10 @@ spec:
       # No fallthrough: existing IPv4 names return local NODATA for AAAA/HTTPS.
       # Other domains are outside these zones and proceed to the forward plugin.
       - name: hosts
-        parameters: /dev/null flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME}
+        parameters: >-
+          /dev/null flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME} ingress.${CLUSTER_DOMAIN_NAME}
         configBlock: |-
-          ${CONTROL_PLANE_IP} flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME}
+          ${CONTROL_PLANE_IP} flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME} ingress.${CLUSTER_DOMAIN_NAME}
           ttl 60
           no_reverse
       - name: forward
