@@ -1,6 +1,6 @@
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
   name: goaly
   annotations:
@@ -9,3 +9,4 @@ metadata:
     forecastle.stakater.com/expose: "true"
     # yamllint disable-line rule:line-length
     forecastle.stakater.com/icon: "https://raw.githubusercontent.com/gandazgul/goaly/main/public/favicon.svg"
+    forecastle.stakater.com/url: "https://goaly.${CLUSTER_DOMAIN_NAME}/"
