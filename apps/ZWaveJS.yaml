@@ -32,6 +32,9 @@ spec:
       pullPolicy: Always
     env:
       TZ: "${CLUSTER_TIME_ZONE}"
+    service:
+      # The chart uses this value for the Ingress backend, not the Service ports.
+      port: 80
     ingress:
       enabled: true
       className: nginx
