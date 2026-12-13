@@ -152,21 +152,3 @@ entries. Flower Shop remains an explicit exception to parity on the Traefik
 side port. The owner confirmed the expected 200 and Flower Shop title with
 valid credentials on Traefik from the LAN, and a 401 Basic challenge on nginx
 from outside the LAN. nginx still returned 200 without credentials on the LAN.
-
-## S2 and rollback: gandazgul, 2026-12-12 (LAN)
-
-Direct requests to `10.1.1.2` used the original host and SNI. For all 34
-hosts other than Flower Shop, the status, representative paths, and
-application markers in the S0 table matched on each edge tested. Z-Wave JS
-UI returned 200 with its title throughout. The stage differences are below.
-
-| Stage / edge | HTTPS port | Direct HTTP result | Flower Shop LAN result | Forecastle |
-| --- | --- | --- | --- | --- |
-| First S2 `9335c9c`, Traefik | 443 | 35/35 return 301 to 443 | 401 Basic without valid credentials; owner confirmed valid login | 34 entries, original URLs |
-| Rollback `c09a2a2`, nginx | 443 | 34 return 308 to 443; Transmission returns its original 302 | 200 with original title without credentials | 34 complete entries, same as S1 |
-| Rollback `c09a2a2`, Traefik | 18443 | 35/35 return 301 to 18443 | 401 Basic without credentials; owner confirmed valid login | 34 complete entries, same as S1 |
-| Second S2 `ca4382b`, Traefik | 443 | 35/35 return 301 to 443 | 401 Basic with missing or invalid credentials, with or without a forged LAN header; owner confirmed valid login | 34 complete entries, same as first S2 |
-
-Forecastle lists Flower Shop once at `https://flowers.dumbhome.uk` in each
-stage. For off-LAN access, authenticated requests, upload, and live app
-checks, see [edge operations](traefik-operations.md).
