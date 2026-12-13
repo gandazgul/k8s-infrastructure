@@ -399,6 +399,12 @@ edge_service() {
     jq '{name:.metadata.name,selector:.spec.selector,ports:.spec.ports}'
 }
 
+primary_ports_free() {
+  "${k[@]}" get svc -A -o json | jq -e '
+    [.items[] | select((.spec.externalIPs // []) | index("10.1.1.2")) |
+     .spec.ports[] | select(.port == 80 or .port == 443)] | select(length == 0)'
+}
+
 edge_owners() {
   "${k[@]}" get svc -A -o json | jq -ec --arg primary "$1" --arg side "$2" '
     [.items[] as $svc | $svc.spec.ports[] |
@@ -532,8 +538,8 @@ cutover_s2() {
   "${f[@]}" "${ks[@]}" resume helmrelease ingress-nginx
   ready_at kube-system hr ingress-nginx
   edge_service ingress-nginx-controller 18080 18443
-  # nginx has released 80/443; Traefik is still suspended on the side ports.
   edge_service traefik 18080 18443
+  primary_ports_free
   "${f[@]}" "${ks[@]}" resume helmrelease traefik
   ready_at kube-system hr traefik
   edge_service traefik 80 443
@@ -568,8 +574,22 @@ on the external port and the original leaf fingerprint. On Flower Shop check
 LAN, also with a forged LAN forwarded address. Valid credentials must return
 the app. Send a known-valid app request below the cap and an authenticated
 request above 131072 bytes; confirm 413 comes from the edge by checking the
-controller and upstream evidence for that request. Use disposable app data.
-Also verify a >1 GiB upload, a >60-second upload, Home Assistant live WebSocket
+controller and upstream evidence for that request. For Flower Shop, use the
+non-mutating POST `/healthz`. Compare 1024 and 131073 bytes through the
+edge with the same requests through a loopback-only Service port-forward.
+The Service returns 200 `OK` for both; Traefik with valid credentials must
+return 200 `OK` and 413 respectively. Enter the password at the curl prompt.
+
+```bash
+for size in 1024 131073; do
+  head -c "${size}" /dev/zero | curl --noproxy '*' --max-time 30 \
+    --connect-to flowers.dumbhome.uk:443:10.1.1.2:443 \
+    --user flowers --data-binary @- -sS -w '\n%{http_code}\n' \
+    https://flowers.dumbhome.uk/healthz
+done
+```
+
+Use disposable app data for the following checks. Verify a >1 GiB upload, a >60-second upload, Home Assistant live WebSocket
 state, Outline collaboration, and BookOrbit Kobo sync through the primary
 edge. Confirm application-side completion and remove test data.
 
@@ -599,6 +619,8 @@ staged_specs 18080 18443 80 443
 "${f[@]}" "${ks[@]}" resume helmrelease traefik
 ready_at kube-system hr traefik
 edge_service traefik 18080 18443
+edge_service ingress-nginx-controller 18080 18443
+primary_ports_free
 "${f[@]}" "${ks[@]}" resume helmrelease ingress-nginx
 ready_at kube-system hr ingress-nginx
 edge_service ingress-nginx-controller 80 443
@@ -651,3 +673,126 @@ to infer the transition order.
 - **Pass:** The runbook's read-only source, readiness, Service selector and
   EndpointSlice checks passed against the running S1 revision. No S2 commit
   was published and no resources were suspended or changed.
+
+### First live S2 cutover — 2026-12-12 UTC
+
+- Published `9335c9c4f42c49795e2024e9310ef108eb3a8858` after Flux
+  acknowledged suspension of `ingress-nginx`, `traefik`, and `flower-shop`
+  at 21:47:52–53. Both release specs showed the intended new ports while
+  suspended at 21:48:46; Service ports were still at S1. The CRD owner
+  was Ready at generation 1 on S2. Flower Shop was still suspended on S1.
+- At 21:49:31 nginx was Ready at generation 5 with its selected ready pod
+  `ingress-nginx-controller-6596bf4dd5-rwvwt` on 18080/18443. No Service
+  on `10.1.1.2` owned 80/443. Traefik was still on side ports. At 21:49:53
+  Traefik was Ready at generation 4 with its selected ready pod
+  `traefik-7c9d58d657-qcttq` on 80/443. Both Services kept their assigned
+  NodePorts, target ports, and local traffic policy. nginx retained its
+  IngressClass and admission webhook; its custom backend and global error
+  settings were absent.
+- `kube-system` and `gandazgul` reported S2 Ready at generations 2 and 8.
+  After they passed, Flower Shop resumed and was Ready at generation 4 on
+  S2 at 21:50:03. Its Ingress was gone; its `users` Secret key and two
+  Middleware resources were present. The HTTPRoute was Accepted with
+  ResolvedRefs on `kube-system/traefik` listener `websecure`. Traefik's
+  API showed the enabled Gateway router and auth then body limit. The
+  Deployment, Service and `yasr-volume` PVC UIDs and specs were unchanged.
+- On direct origin port 443, all 34 remaining apps matched their S0 status,
+  markers and HTTPS redirect paths. All 35 hosts returned HTTP 301 to the
+  same host on 443. Both edges returned the S0 leaf fingerprint. Forecastle
+  listed the same 34 entries and URLs, including one Flower Shop entry.
+  The Gateway and dashboard route were current, the LAN dashboard returned
+  its title and its API reported version 3.8.1, and Traefik exposed only
+  the two edge ports.
+- Four Flower Shop LAN probes (absent/invalid credentials, each with and
+  without a forged LAN `X-Forwarded-For`) returned 401 with Basic challenges.
+  Direct loopback Service probes to POST `/healthz` returned 200 `OK` with
+  both 1024- and 131073-byte bodies; this gives a non-mutating upstream
+  comparison for the authenticated edge body-cap test.
+
+The owner confirmed all first S2 manual checks passed: off-LAN dashboard
+and API returned 403 and Flower Shop challenged with 401 for absent and
+invalid credentials, with and without a forged LAN forwarded address.
+Valid credentials opened Flower Shop. POST `/healthz` returned 200 `OK`
+with 1024 bytes and 413 with 131073 bytes through Traefik; both sizes
+returned 200 directly from the Service. The owner confirmed uploads over
+1 GiB and over 60 seconds, Home Assistant live WebSocket updates, Outline
+collaboration, and BookOrbit Kobo sync, including app-side completion and
+cleanup of disposable test data.
+
+### Live rollback to S1 — 2026-12-12 UTC
+
+- At 22:01:05 Flux acknowledged suspension of the two
+  edge releases and Flower Shop. The revert `c09a2a22787b5a2ba3b943029dbc0b1bbb1eac83`
+  exactly restored the repaired S1 tree (`git diff --exit-code`). The source
+  fetched the revert, the CRD owner was Ready at generation 1 on it, and
+  the suspended specs showed S1 ports by 22:01:38. The Services still had
+  their S2 ports at that gate.
+- At 22:02:18 Traefik was Ready at generation 7 with selected ready pod
+  `traefik-6b749c4946-kpsjt` and side ports 18080/18443. No Service owned
+  80/443 at `10.1.1.2`. nginx was still on the side ports. At 22:02:49
+  nginx was Ready at generation 8 with selected ready pod
+  `ingress-nginx-controller-57d9fdd5d5-8wkt6` on 80/443. Assigned NodePorts
+  and target ports were unchanged. The nginx custom default backend returned.
+- `kube-system` and `gandazgul` were Ready on the revert at generations 2
+  and 8. Flower Shop then resumed and was Ready at generation 6 at 22:02:56.
+  Its original Ingress and `auth` key returned; the S2 HTTPRoute was gone.
+  Flower Shop's Deployment, Service and PVC identities and specs matched the
+  pre-cutover snapshots. The Z-Wave JS UI repair stayed in place.
+- Direct nginx HTTPS on 443 matched all 35 host statuses and application
+  markers, including Flower Shop's unauthenticated LAN 200. Its HTTP checks
+  matched 34 S0 308 redirects and Transmission's original 302. On Traefik
+  18443, 34 app status/marker checks matched S1 and Flower Shop returned a
+  Basic challenge without credentials. All 35 side HTTP redirects returned
+  301 to the original host on 18443. Forecastle matched all 34 complete S1
+  entries on both edges. Both edge leaf fingerprints still matched
+  `internal-ingress-cert` and S0. The Gateway and dashboard route were
+  current, the LAN dashboard and API worked on 18443, and the three LAN
+  DNS overrides returned their expected records.
+
+The owner confirmed the three rollback checks: valid credentials opened
+Flower Shop through Traefik on LAN port 18443; nginx on port 443 returned
+401 with a Basic challenge off the LAN without credentials; both dashboard
+paths on public port 18443 returned 403 off the LAN, with and without a
+forged LAN forwarded address.
+
+### Second live S2 cutover — 2026-12-12 UTC
+
+- Reapply revision `ca4382b352736f0c2478693619c2feaa93c24f16` restored the
+  exact first S2 tree (`git diff --exit-code`). Flux acknowledged suspension
+  of both edge releases and Flower Shop at 22:06:34–35 before publication.
+  At 22:07:03 the source and CRD owner had the reapply revision. Both
+  suspended release specs had S2 ports and the live Services still had S1
+  ports. Flower Shop remained suspended on the rollback revision.
+- At 22:07:44 nginx was Ready at generation 11 and on 18080/18443 with
+  selected ready pod `ingress-nginx-controller-6596bf4dd5-9pf8n`. The Service
+  check returned `[]` for Services on `10.1.1.2` with ports 80/443. At
+  22:08:07 Traefik was Ready at generation 10 and on 80/443 with selected
+  ready pod `traefik-7c9d58d657-7k6bt`. Both Services kept their NodePorts
+  and target ports. nginx kept the IngressClass and webhook without the
+  custom backend or global custom error settings.
+- `gateway-api-crds`, `kube-system`, and `gandazgul` were current and Ready
+  on the reapply at generations 1, 2, and 8. Flower Shop resumed after
+  parent readiness and was Ready at generation 8 at 22:08:14. Its old
+  Ingress was absent, the Secret had the `users` key, and the route was
+  Accepted with ResolvedRefs on `kube-system/traefik`, listener `websecure`.
+  Traefik's API showed the enabled Gateway router with auth before the body
+  limit. The Deployment, Service, and PVC still matched the S1 snapshot.
+- The [host checks](traefik-host-checklist.md#s2-and-rollback-gandazgul-2026-12-12-lan)
+  matched the first S2 results. Both edge fingerprints matched S0 and the
+  current public certificate in `internal-ingress-cert`. The Gateway and
+  dashboard route were current. The LAN dashboard and API returned the
+  expected title and version 3.8.1. Traefik exposed only the two edge ports.
+- Four Flower Shop LAN requests with missing or invalid credentials, with
+  and without a forged LAN forwarded address, still returned 401 with a
+  Basic challenge. Direct Service POST `/healthz` returned 200 `OK` with
+  both 1024- and 131073-byte bodies.
+
+The owner confirmed the repeated S2 checks on `ca4382b`. Off the LAN, the
+dashboard and API returned 403. Flower Shop returned 401 with a Basic
+challenge for missing and invalid credentials. These results held with and
+without a forged LAN forwarded address. Valid credentials opened Flower
+Shop. Through Traefik, POST `/healthz` returned 200 `OK` for 1024 bytes and
+413 for 131073 bytes. The upload over 1 GiB, the upload lasting over 60
+seconds, Home Assistant live updates, Outline collaboration, and BookOrbit
+Kobo sync all passed. The owner confirmed app-side completion and removal
+of disposable test data.
