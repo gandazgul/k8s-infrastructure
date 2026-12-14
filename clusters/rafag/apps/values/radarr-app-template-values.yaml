@@ -1,0 +1,7 @@
+---
+persistence:
+  movies:
+    existingClaim: franken-vault-volume
+    globalMounts:
+    - path: /movies
+      subPath: public/films
