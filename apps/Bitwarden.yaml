@@ -6,65 +6,115 @@ metadata:
   namespace: default
 spec:
   interval: 5m
-  chart:
-    spec:
-      chart: vaultwarden
-      version: 5.3.2
-      sourceRef:
-        kind: HelmRepository
-        name: k8s-at-home
-        namespace: kube-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: bitwarden-vaultwarden
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: bitwarden-vaultwarden
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    image:
-      repository: vaultwarden/server
-      tag: 1.37.2
-    env:
-      TZ: "${CLUSTER_TIME_ZONE}"
-      DATA_FOLDER: "/config"
-      WEB_VAULT_ENABLED: true
-      LOG_FILE: "/config/bitwarden.log"
-      # makes the logs more readable
-      ROCKET_CLI_COLORS: false
-      SIGNUPS_ALLOWED: true
-      ADMIN_TOKEN: ${BITWARDEN_ADMIN_TOKEN}
-      INVITATIONS_ALLOWED: true
-      SHOW_PASSWORD_HINT: false
-      DOMAIN: https://${BITWARDEN_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
-      SMTP_HOST: smtp.gmail.com
-      SMTP_PORT: 587
-      SMTP_FROM: ${EMAIL}
-      SMTP_SECURITY: starttls
-      SMTP_USERNAME: ${EMAIL}
-      SMTP_PASSWORD: ${SMTP_PASSWORD}
-      SERVER_ADMIN_EMAIL: ${EMAIL}
-
-      # YUBI key secrets
-#      YUBICO_CLIENT_ID
-#      YUBICO_SECRET_KEY
-      # Limits config: https://api.rocket.rs/v0.4/rocket/config/struct.Limits.html
-      # Used to increase the API upload/post limit, default is 10MB
-#      ROCKET_LIMITS
-      # how many threads are spawn to handle requests. Docker image is set to 10
-#      ROCKET_WORKERS
+    global:
+      nameOverride: vaultwarden
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+    controllers:
+      main:
+        strategy: Recreate
+        containers:
+          bitwarden-vaultwarden:
+            image:
+              repository: vaultwarden/server
+              tag: 1.37.2
+              pullPolicy: IfNotPresent
+            env:
+              TZ: ${CLUSTER_TIME_ZONE}
+              DATA_FOLDER: /config
+              WEB_VAULT_ENABLED: true
+              LOG_FILE: /config/bitwarden.log
+              ROCKET_CLI_COLORS: false
+              SIGNUPS_ALLOWED: true
+              ADMIN_TOKEN: ${BITWARDEN_ADMIN_TOKEN}
+              INVITATIONS_ALLOWED: true
+              SHOW_PASSWORD_HINT: false
+              DOMAIN: https://${BITWARDEN_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
+              SMTP_HOST: smtp.gmail.com
+              SMTP_PORT: 587
+              SMTP_FROM: ${EMAIL}
+              SMTP_SECURITY: starttls
+              SMTP_USERNAME: ${EMAIL}
+              SMTP_PASSWORD: ${SMTP_PASSWORD}
+              SERVER_ADMIN_EMAIL: ${EMAIL}
+            ports:
+            - containerPort: 80
+              name: http
+              protocol: TCP
+            - containerPort: 3012
+              name: websocket
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                type: TCP
+                port: 80
+              readiness:
+                enabled: true
+                type: TCP
+                port: 80
+              startup:
+                enabled: true
+                type: TCP
+                port: 80
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+    service:
+      main:
+        controller: main
+        ports:
+          http:
+            port: 80
+            targetPort: http
+          websocket:
+            port: 3012
+            targetPort: websocket
     persistence:
       config:
-        enabled: true
         existingClaim: yasr-volume
-        subPath: configs/bitwarden
-    ingress:
+        globalMounts:
+        - path: /config
+          subPath: configs/bitwarden
+    route:
       main:
-        enabled: true
-        hosts:
-        - host: ${BITWARDEN_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-        tls:
-        - hosts:
-          - ${BITWARDEN_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
+        kind: HTTPRoute
         annotations:
-          kubernetes.io/ingress.class: "nginx"
-          forecastle.stakater.com/appName: "Bitwarden"
-          forecastle.stakater.com/expose: "true"
-          forecastle.stakater.com/icon: "https://bitwarden.com/icons/icon-512x512.png"
+          forecastle.stakater.com/appName: Bitwarden
+          forecastle.stakater.com/expose: 'true'
+          forecastle.stakater.com/icon: https://bitwarden.com/icons/icon-512x512.png
+          forecastle.stakater.com/url: https://${BITWARDEN_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - ${BITWARDEN_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 80
