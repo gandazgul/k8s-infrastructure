@@ -1,0 +1,13 @@
+---
+controllers:
+  main:
+    containers:
+      sonarr:
+        image:
+          digest: sha256:c36bb89c7a3bf3f7ebcdf5c9b53c72289d47337363570fa1841636113288be0e
+persistence:
+  tv:
+    existingClaim: main-volume
+    globalMounts:
+      - path: /tv
+        subPath: public/TV
