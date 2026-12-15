@@ -32,22 +32,22 @@ spec:
     service:
       port: 8191
     ingress:
-      enabled: true
-      ingressClassName: nginx
-      hosts:
-        - host: flaresolverr.${CLUSTER_DOMAIN_NAME}
-          paths:
-            - path: /
-              pathType: ImplementationSpecific
-      tls:
-        - hosts:
-            - flaresolverr.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
-      annotations:
-        forecastle.stakater.com/appName: "Flaresolverr"
-        forecastle.stakater.com/group: "Media"
-        forecastle.stakater.com/expose: "true"
-        forecastle.stakater.com/icon: ""
+      enabled: false
+    route:
+      main:
+        enabled: true
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        hostnames:
+        - flaresolverr.${CLUSTER_DOMAIN_NAME}
+        annotations:
+          forecastle.stakater.com/appName: "Flaresolverr"
+          forecastle.stakater.com/group: "Media"
+          forecastle.stakater.com/expose: "true"
+          forecastle.stakater.com/icon: ""
+          forecastle.stakater.com/url: "https://flaresolverr.${CLUSTER_DOMAIN_NAME}/"
     resources:
       limits:
         memory: 512Mi

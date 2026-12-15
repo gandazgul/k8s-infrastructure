@@ -52,6 +52,12 @@ while :; do
   sleep 15
 done
 
+message "Installing the Gateway API CRDs Kustomization"
+if ! kubectl apply -f "$REPO_ROOT"/infrastructure/setup/GatewayApi.yaml; then
+  echo -e "Gateway API CRDs Kustomization didn't install correctly, aborting!"
+  exit 1
+fi
+
 message "Installing the KubeSystem Kustomization"
 if ! kubectl apply -f "$REPO_ROOT"/infrastructure/setup/KubeSystem.yaml; then
   echo -e "KubeSystem didn't install correctly, aborting!"
