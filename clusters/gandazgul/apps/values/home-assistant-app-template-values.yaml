@@ -1,0 +1,7 @@
+---
+controllers:
+  main:
+    containers:
+      home-assistant:
+        image:
+          digest: sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
