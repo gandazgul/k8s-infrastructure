@@ -1,0 +1,17 @@
+---
+app-template:
+  persistence:
+    main:
+      existingClaim: main-volume
+      globalMounts:
+      - path: /usr/src/paperless/consume
+        subPath: rafag/PaperlessConsumer
+  controllers:
+    main:
+      containers:
+        paperless:
+          image:
+            tag: 2.20.15
+redis:
+  image:
+    tag: '6.2'

@@ -1,0 +1,17 @@
+---
+app-template:
+  persistence:
+    main:
+      existingClaim: main-volume
+      globalMounts:
+      - path: /usr/src/paperless/consume
+        subPath: btsync/Carlos' Documents/PaperlessConsumer
+  controllers:
+    main:
+      containers:
+        paperless:
+          image:
+            tag: 3.4.1
+redis:
+  image:
+    tag: 6.2@sha256:116419dc09f37b2c37e47e1a2cef258620ca1a30bae379b3660cf78fc0e7fc99
