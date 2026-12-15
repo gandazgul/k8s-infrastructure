@@ -31,22 +31,6 @@ spec:
         experimentalChannel: false
         crossProviderNamespaces:
         - kube-system
-      kubernetesIngressNGINX:
-        enabled: true
-        ingressClass: nginx
-        controllerClass: k8s.io/ingress-nginx
-        publishService:
-          enabled: false
-        allowSnippetAnnotations: false
-        # Keep per-Ingress body limits without a default cap or response buffering.
-        proxyRequestBuffering: true
-        clientBodyBufferSize: 33554432
-        proxyBuffering: false
-        proxyReadTimeout: 600
-        proxySendTimeout: 600
-    additionalArguments:
-    # Chart 43.2.0 drops a numeric proxyBodySize of 0 when it renders values.
-    - --providers.kubernetesingressnginx.proxyBodySize=0
     service:
       spec:
         type: NodePort
