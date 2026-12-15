@@ -91,9 +91,9 @@ spec:
       # Other domains are outside these zones and proceed to the forward plugin.
       - name: hosts
         parameters: >-
-          /dev/null flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME} ingress.${CLUSTER_DOMAIN_NAME}
+          /dev/null flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME} ingress.${CLUSTER_DOMAIN_NAME} configs.${CLUSTER_DOMAIN_NAME}
         configBlock: |-
-          ${CONTROL_PLANE_IP} flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME} ingress.${CLUSTER_DOMAIN_NAME}
+          ${CONTROL_PLANE_IP} flowers.${CLUSTER_DOMAIN_NAME} bears.${CLUSTER_DOMAIN_NAME} ingress.${CLUSTER_DOMAIN_NAME} configs.${CLUSTER_DOMAIN_NAME}
           ttl 60
           no_reverse
       - name: forward
