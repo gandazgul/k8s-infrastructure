@@ -929,3 +929,399 @@ not the host root. Flaresolverr rendered one route to `flaresolverr:8191` and
 no Ingress with chart 2.6.0 resolved from its unchanged `>=2.0.1` OCI policy.
 The rafag Forecastle, monitoring, and Harbor renders used representative
 values. Rafa's live checklist is for the final Epic tree.
+
+## S3 starting contract
+
+The integration revision `390e0f96` has the same files as the last verified
+staging revision, `4e1e40087a03270dcfc21ac66b6b28be769c545e`. Context `home`
+watched `worktree/migrate-ingress-nginx-to-traefik-gateway-api-tra-99718de3`.
+The remote staging tip and Flux source artifact matched. The `gandazgul`,
+`kube-system`, and `gateway-api-crds` owners were Ready on that artifact.
+`websecure` was programmed. Traefik served 80/443 and nginx stayed on
+18080/18443. See the [host checklist](traefik-host-checklist.md) for the 10
+remaining Ingress hosts. There were 26 HTTPRoutes and 34 unique Forecastle
+name and URL pairs, including one configured Plex link.
+
+- **Gandazgul:** The nine affected releases were Ready. The exact packages
+  from their Flux HelmChart artifacts passed SHA-256 checks and rendered
+  the same object identities as the installed manifests. The nine live
+  Deployment selectors matched the installed selectors. Use the installed
+  manifests for comparison: Resilio's deployed environment includes `UMASK`,
+  which the local Helm render did not emit. Paperless runs `3.4.1` on `home`,
+  not the shared Git value `2.20.15`. ActualBudget `1.5.0` rendered identically
+  from Git `patch-1` revision `a66cd455c611031dc5dfd8b309d5a807d0f81710` and
+  from its Flux package. It does not use the same-named HelmRepository.
+- **Rafag (offline):** Build from `stable/rafag` revision `e13612a0` for the
+  before comparison. Strict Flux substitution with non-secret inputs and
+  exact chart renders covered all 15 affected releases. The generated
+  Secret values matched their app input files, including the inputs for
+  Plex, Radarr, and the Home Assistant device. Sharry and Resilio both read
+  `resilio-values`. The pinned Immich OCI artifact resolved to chart `0.13.4`.
+  Rafa must record the running image digests before replacing workloads
+  with moving image tags, including Plex's branch-specific `latest` tag.
+
+Compare each new render to the installed or offline contract for its cluster.
+For Redis on `home`, the retained identity is StatefulSet
+`paperless-redis-master`, bound claim `redis-data-paperless-redis-master-0`,
+and Service `paperless-redis-master:6379` with ready endpoint
+`paperless-redis-master-0`. The selector uses the `redis` name, `paperless`
+instance, and `master` component. Gandazgul Immich uses Redis database 8.
+For Home Assistant on both clusters, `/config` in the main container mounts
+`yasr-volume` at subpath `configs/hass`; `/config` in the editor has no subpath.
+For Plex on rafag, preserve `plex-transcode` and the films mount from
+`franken-vault-volume`; compare the rendered mount flag, not just the value
+in the input file. The old chart rendered that mount writable.
+
+### Straightforward web apps: offline check
+
+Vaultwarden, Prowlarr, Radarr, and Sonarr use the shared app-template 5.4.0
+OCI digest. They keep their HelmRelease, Deployment, and Service names.
+`InPlaceUpdate` prevents Flux from uninstalling a release when the chart name
+changes. The post-renderers remove the extra app-template controller label
+from the Deployment and Service selectors so they match the existing objects.
+`Recreate` stops the old pod before the new pod opens the same data.
+
+The digest-pinned chart rendered one route per host and no Ingress on either
+cluster. The post-rendered selectors, Service ports, claims, mounts, probes,
+and environment matched the old ones. Gandazgul's Prowlarr, Radarr, and Sonarr
+use the digests recorded from their running pods. The offline rafag comparison
+retained its configured image references and the stable branch's writable
+`franken-vault-volume:public/films` mount in Radarr. Rafa must pin the digests
+from his running pods before cutover. The old Radarr and Sonarr values inputs
+are retained for a revert; the new inputs use the app-template mount schema.
+`home` admitted the four rendered routes, Deployments, and Services on server
+dry-run, together with the HelmReleases and source declaration. All four
+existing Services had ready endpoints. A separate old-chart render retained
+prior object identities, selectors, and claims with the recorded images.
+
+### Resilio, Paperless and Redis: offline check
+
+Resilio keeps `resilio-resilio-sync:8888`, the config claim and each
+cluster's `/sync` mount. Gandazgul keeps the installed empty `UMASK`.
+Resilio's peer listener uses TCP and UDP 55555 inside the pod. The old
+release had no Kubernetes peer Service, and this change adds none.
+The new Resilio release reads `resilio-app-template-values`. In this batch,
+Sharry still read `resilio-values` and rendered without changes. Its later
+migration uses a separate input.
+When merging into `stable/rafag`, remove the Resilio HelmRelease patch for
+`nginx.ingress.kubernetes.io/custom-http-errors`. Leaving it in the tree
+makes app-template render an Ingress as well as the HTTPRoute.
+
+Paperless uses a [local chart](../charts/paperless/README.md) with the same
+release name and the exact Redis dependency from the old chart. Its render
+keeps `paperless-db`, the `paperless-db-app` references and all document and
+consume mounts. Gandazgul keeps Paperless `3.4.1` and pins Redis `6.2` to the
+running digest. The rafag render keeps Paperless `2.20.15` from its offline
+baseline. Rafa must verify the live Paperless version and pin the running
+Redis digest in `paperless-app-template-values` before cutover.
+
+Strict Flux builds and exact chart renders passed for both clusters. `home`
+admitted the rendered routes and workloads on server dry-run. The Redis
+ConfigMaps, StatefulSet, Service selectors and claim template match the
+installed release apart from the Gandazgul Redis image pin. The existing
+master used its original bound claim and was the one ready endpoint for the
+master and headless Services. A read-only `PING` from the running Paperless
+container and `SELECT 8` followed by `PING` from the running Immich container
+passed before cutover. Repeat the checks after cutover, then process a
+disposable Paperless document and complete an Immich background job.
+
+For recovery, keep both old input Secrets. Restore the old chart source and
+Ingress together, keeping Resilio's `InPlaceUpdate` and Gandazgul's empty
+`UMASK`. When restoring the old Paperless chart, set its app image back to
+`3.4.1` and keep the pinned Redis digest on Gandazgul. Both old-chart recovery
+renders matched the installed object contracts with those settings.
+
+### Home Assistant and the config editor: offline check
+
+Home Assistant keeps its host-networked Deployment and `Recreate` strategy.
+Its route uses `home-assistant:8123` without an access filter and supports
+WebSocket upgrades. The `home-assistant` ServiceMonitor still selects the
+same HTTP port and scrapes `/api/prometheus` with the same interval and
+timeout. On `home`, a request to the running Service returned HTTP 404 from
+that metrics path before cutover; the chart change does not enable the
+Home Assistant Prometheus integration. Gandazgul pins the `stable` tag to
+the running image digest. Rafa must pin his running image before cutover.
+
+The editor opens `/config`, stores its settings and extensions under
+`/config/.vscode`, and uses the same root user and image. Its `/config` mount
+still uses the whole `yasr-volume` claim; only Home Assistant's `/config`
+uses the `configs/hass` subpath. The editor route alone uses the LAN
+allowlist in `default`. The LAN resolver adds `configs.${CLUSTER_DOMAIN_NAME}`
+without changing flowers, bears, or ingress. Do not forward the existing
+host-network editor port from the internet.
+
+On rafag, Traefik uses the editor's `home-assistant-codeserver:12321` Service
+IP instead of dialing the host-network endpoint directly. The new values
+also render the declared ZBT-2 device at `/dev/ttyACM0` in Home Assistant
+only. The old rafag chart render omitted that mapping. Before cutover,
+confirm that the source device exists on the node and check the current
+Home Assistant device configuration. Keep the old values Secret for recovery.
+
+After cutover, open the editor using ordinary LAN DNS. On a client outside
+the allowed subnet, use the same hostname with TLS SNI against the primary
+edge and expect HTTP 403. A DNS failure does not pass this check. Confirm
+that the normal Home Assistant host is still reachable and that a connection
+to `/api/websocket` upgrades and prompts for authentication. Keep Home
+Assistant's existing trusted proxies unless the owner verifies that a
+specific additional proxy address is necessary. For recovery, retain
+`InPlaceUpdate`, restore the old values reference and Ingresses, and keep
+the running Home Assistant image pinned in the old chart.
+
+### Rafag Plex and Mosquitto: offline check
+
+Plex keeps TCP NodePort `32400` and the same advertised addresses. The render
+keeps `/config`, both media mounts from `main-volume`, and the writable
+`franken-vault-volume:public/films` mount at `/data/films`. The `plex-transcode`
+claim stays in the same Helm release with the same requested size and access
+mode. Plex keeps supplemental groups `39` and `998`; the old chart did not
+render a device mount, and the new chart does not add one.
+
+Mosquitto keeps TCP NodePort `1883`, `yasr-volume:configs/mosquitto` at
+`/mosquitto/configinc`, and the contents of `mosquitto-config`. Both apps keep
+their Deployment and Service selectors, TCP probes, and `Recreate` strategy.
+Neither renders an Ingress, HTTPRoute, or Forecastle entry. Gandazgul still
+runs neither release and keeps the single configured external Plex link.
+
+When merging into `stable/rafag`, take the new Plex chart definition and
+remove the old Plex HelmRelease patch for `persistence.films.subPath` in
+`clusters/rafag/apps/kustomization.yaml`. The new `plex-app-template-values`
+input already describes the effective writable films mount. Keep the old
+`plex-values` input and Secret for recovery. If a revert restores the old
+chart, restore that patch and the old values reference too.
+
+Before cutover, Rafa must set the running Plex image digest in
+`plex-app-template-values`, regenerate its Secret, and confirm the original
+`plex-transcode` claim is bound and still belongs to the `plex` Helm release.
+Check the running image and actual device access against the render. After
+cutover, check playback from the existing Plex library through `32400` and
+publish and receive a test message with the existing MQTT clients on `1883`.
+The old and new charts passed offline comparisons; these client checks
+require the live cluster.
+
+### Rafag PhotoPrism, Sharry and Overseerr: offline check
+
+The exact app-template renders on the checkout and the offline `stable/rafag`
+merge candidate keep the `photos`, `share`, and `media` hosts. The routes
+use `photoprism:2342`, `sharry:9090`, and `overseerr:5055` respectively.
+Each host keeps its Forecastle annotations and has no Ingress. All three
+releases keep their Deployment and Service selectors and use `Recreate`.
+None of the three is enabled on gandazgul.
+
+- PhotoPrism keeps the originals on `main-volume` and its SQLite index and
+  storage on `yasr-volume:configs/photoprism`. The UID, GID, writable mounts,
+  and no-chown setting match the old render. The chart no longer sets the
+  unused MariaDB defaults. The admin password comes from the reflected
+  `default/secrets` Secret.
+- Sharry keeps its H2 settings at `/config`, its `/sync` mount, its closed
+  signup policy, and its mail settings. The `sharry-config` ConfigMap no longer
+  contains SMTP credentials. Sharry resolves them from its Secret-backed
+  environment. The parser used by Sharry 1.8.0 resolved the old and new
+  configurations to the same settings with sample credentials.
+- Overseerr stays on Overseerr, with `yasr-volume:configs/overseerr` mounted at
+  `/app/config`. This change does not migrate its request database to Seerr.
+
+Retain the original `resilio-values` input and Secret for recovery. Sharry now
+reads `sharry-app-template-values` for its `/sync` mount. On an old-chart
+revert, restore `resilio-values` and keep the new SMTP references: move the
+container's `env` entries to `spec.values.env` and the `sharry.conf` content
+back to `spec.values.config`. For PhotoPrism, also keep the admin password
+Secret reference in `spec.values.env`. The old charts rendered with these
+references and their original Ingresses.
+
+Before cutover, Rafa must pin the running PhotoPrism and Overseerr digests
+and confirm the reflected Secret keys exist in `default`. After cutover,
+open an existing photo, retrieve an existing Sharry share and send a test
+mail, and open an existing Overseerr request. These checks require the live
+cluster and the original data.
+
+### ActualBudget, ZWaveJS, SFTPGo and Immich: offline check
+
+- ActualBudget uses app-template on both clusters. The old source was Git
+  `patch-1:charts/actualbudget` at `a66cd455`, not the same-named HelmRepository.
+  `budget` now routes to `actualbudget:5006`. The same `yasr-volume` subpath
+  `configs/actualbudget` mounts at `/data`; the app still uses
+  `/data/server-files` and `/data/user-files`. Keep `Recreate`. Recovery
+  restores the Git chart and values, not the unused HelmRepository.
+- Only gandazgul runs ZWaveJS. `zwave` routes to Service
+  `zwavejs-zwave-js-ui:80`, which targets pod port `8091`. Its separate
+  ClusterIP port `3000` still serves the internal WebSocket. The Deployment
+  keeps its control-plane affinity, privileged access, and
+  `yasr-volume:configs/zwavejs` store. The old render and live pod have no
+  explicit hostPath device mount. The new image uses the running digest;
+  use the same digest in a recovery render of `zwave-js-ui` `0.3.9`.
+- Only rafag runs SFTPGo. `sftpgo` routes to `sftpgo:80`; `webdav` routes
+  to `sftpgo:81`. Only the UI has a Forecastle entry. `sftpgo-sftp` was an
+  HTTP Ingress to a native SSH port and has no replacement. The Service
+  keeps ClusterIP port `22` to pod port `2022`, without an extra listener,
+  NodePort, or change to the existing native client endpoint. SFTPGo keeps
+  `/config/db.sqlite`, `/data`, `/yasr`, and their original claims. The new
+  Deployment uses `Recreate` so a rollout does not start two SQLite writers.
+  If reverting the chart, retain a `Recreate` Deployment post-renderer until
+  the revert is healthy. Do not restore the non-working HTTP-to-SSH route.
+- Rafag keeps the digest-pinned Immich chart `0.13.4`. Its native HTTPRoute
+  uses `immich-server:2283`. The exact chart render changed only the exposure
+  object: the Ingress and its nginx body-size annotation are gone. CNPG,
+  Valkey, machine learning cache, read-only external photos, and pinned
+  app images are unchanged. Gandazgul's Immich is unchanged.
+
+The old and new chart renders passed on the applicable cluster inputs.
+ActualBudget, ZWaveJS, and SFTPGo also passed old-chart recovery renders.
+Forecastle 2.0.3 appends `/` to the old Ingress URLs but not to HTTPRoute
+URLs. An explicit `forecastle.stakater.com/url` keeps each migrated link
+exactly the same. It does not add a route match or change a request path.
+
+### S3 batch gate and current evidence
+
+Publish only to the [verified staging ref](#s3-starting-contract), in this
+order. Keep one reviewable commit per app or inseparable change. Put the
+app-template source before the first consumer and remove `k8s-at-home` only
+at the last batch tip, when no enabled release on either cluster uses it.
+
+| Batch | Changes | Owner checks after the direct checks |
+| --- | --- | --- |
+| Straightforward web | App-template source, Bitwarden, Prowlarr, Radarr, Sonarr, ActualBudget | Open an existing vault item and budget. Check an existing indexer and media libraries. |
+| Shared services, hardware, and editor | Resilio, Paperless and its Redis, Home Assistant and editor LAN DNS, ZWaveJS | Open an existing share and test sync. Open an existing document and process a disposable one. Complete an Immich background job. Verify HA state and WebSocket auth, Z-Wave controller connectivity, and editor directory and LAN-only access. |
+| Rafag-only | Plex, Mosquitto, PhotoPrism, Sharry, Overseerr, SFTPGo, Immich, then remove the archived source | On gandazgul, repeat the full edge inventory; do not deploy this batch to rafag. Use the final-tree handoff below. |
+
+Before each stateful batch, confirm a usable backup and the original bound
+claims and confirm that the old application can open the data the new pod
+will write. A successful backup Job is not a restore check. Publish only a
+fast-forward from the last verified staging tip. After Flux applies it,
+record the SHA, owner and route conditions at current generation, endpoint
+readiness, and the [full host checklist](traefik-host-checklist.md#s3-gandazgul-batch-checks).
+If a batch fails, stop publication. Use the verified pre-batch and failed
+staging SHAs to select all commits in the batch, not just the tip commit.
+Prepare their inverse in reverse order. Restore the batch's old sources and
+values inputs and retain the safety settings in
+[the chart revert procedure](#revert-a-chart-name-change). If recovery
+follows a write, open the same disposable record from a fresh client after
+recovery. Stop if the old workload's data compatibility is uncertain.
+
+Both cluster app and infrastructure builds and all 27 generic overlays
+passed. The final strict Flux builds and exact renders covered 9 gandazgul
+and 15 rafag affected releases, including the rafag merge candidate. The
+final candidate has no `k8s-at-home` source or consumer on either cluster.
+On `home`, all 10 proposed HTTPRoutes and affected HelmRelease changes
+passed server dry-run. The renders predicted zero Ingresses, 35 app routes
+plus the Traefik dashboard, and the original 34 Forecastle name/URL pairs
+on gandazgul. The live checks for that inventory are below.
+
+#### Batch 1: straightforward web
+
+On 2026-12-14 UTC, the verified staging ref fast-forwarded from
+`4e1e40087a03270dcfc21ac66b6b28be769c545e` to
+`82535a1b19eb7ac0fffe6be89ea1e32e00c57fbb`. The `home` GitRepository and
+all three owners (`gandazgul`, `kube-system`, `gateway-api-crds`) reported
+Ready at the new revision. The OCI source fetched the pinned digest and
+all five app-template upgrades completed in place. Each app kept the
+running image digest and the same PVC mounts. `yasr-volume` and
+`main-volume` kept their bound volumes and claim identities.
+
+The [live host and Forecastle checks](traefik-host-checklist.md#s3-gandazgul-batch-checks)
+passed. The remaining Ingresses and the previous routes did not change.
+Traefik still serves `80` and `443`; standby nginx remains on `18080` and
+`18443`. The owner confirmed access to an existing vault item and budget,
+an existing Prowlarr indexer, and existing Radarr and Sonarr library items.
+
+#### Batch 2: backup coverage before cutover
+
+`incremental-backups` copies `main-volume` to `backup-volume`. A test
+restore of one Resilio sync file to a temporary directory matched the backup
+bytes. The Paperless and Immich jobs write PostgreSQL dumps to `main-volume`.
+The latest dumps were decoded with `pg_restore` from a read-only mount and
+copied off the cluster. Both copied checksums matched. A Redis RDB snapshot
+was checked and loaded in a separate Redis process on a private Unix socket.
+That process responded to `PING` on its default database and DB 8. The
+verified database and Redis copies are outside the Git worktree.
+
+The incremental job does not copy `yasr-volume`, which holds Resilio,
+Paperless, Home Assistant, the editor, and ZWaveJS state. The owner deferred
+the `yasr-volume` backup for gandazgul Batch 2 only. A chart revert cannot
+recover lost data on that volume. Use the existing claims for cutover and
+any chart revert. Do not restore a backup over newer writes.
+
+#### Batch 2: applied on gandazgul
+
+On 2026-12-15 UTC, the staging ref fast-forwarded from
+`82535a1b19eb7ac0fffe6be89ea1e32e00c57fbb` to
+`aa470e991e66243c077e15cb652ccb40982a3843`. The `home` source and all three
+Flux owners reported Ready at the new revision. A live
+`kustomize.toolkit.fluxcd.io/reconcile: disabled` annotation initially
+kept Paperless on `8.6.0`. After removal of that annotation from the
+Paperless HelmRelease, Flux applied chart `9.0.0` from the same Git artifact.
+No revert or uninstall was necessary.
+
+The five routes passed with ready backend endpoints. Traefik stayed on
+`80` and `443`; standby nginx stayed on `18080` and `18443`. There are zero
+Ingresses and 36 HTTPRoutes, including the dashboard. All 35 host checks
+and all 34 Forecastle name/URL pairs matched. The apps kept their running
+image digests, original mounts and bound claims.
+
+Paperless kept the same CNPG Cluster and Redis StatefulSet and claim
+identities. Both Redis Services had the same one ready endpoint. Paperless
+passed `PING`; Immich passed `SELECT 8` and `PING`. Home Assistant received
+ZWaveJS's WebSocket version message on internal port `3000`. The HA hostname
+returned WebSocket `101` and `auth_required` through the primary edge.
+Normal LAN DNS resolved `configs` to the control-plane IP, and the editor
+returned HTTP `200`. The owner separately confirmed the existing Resilio
+share and sync, an existing and a newly processed Paperless document, and
+completion of an Immich background job. The owner also confirmed live HA
+state and Z-Wave device connectivity, the editor's `/config` directory,
+and off-LAN access to HA with HTTP `403` for the editor.
+
+#### Batch 3: archived source retired
+
+On 2026-12-15 UTC, the staging ref fast-forwarded from
+`aa470e991e66243c077e15cb652ccb40982a3843` to
+`194a3b76e146b168f25747e348f43b642249137b`. The rafag-only changes did not
+change gandazgul's app manifests. Before Flux pruned the old repository, the
+unused `kube-system/default-overseerr` HelmChart cache was removed after its
+archive checksum and lack of live consumers were verified. The Helm release
+history was left in place.
+
+The Git source and all three Flux owners were Ready at the final revision.
+No HelmRelease or HelmChart referenced `k8s-at-home`, and the HelmRepository
+was gone. All 36 HTTPRoutes retained their specs, hostnames and identities.
+Each route had current `Accepted=True` and `ResolvedRefs=True`; every app
+Service backend had a ready endpoint. The Gateway, Service, and HelmRelease
+specs and identities did not change. `websecure` stayed Programmed. All 35
+host, redirect, and certificate checks and all 34 Forecastle name/URL pairs
+matched again. Traefik stayed on `80`/`443` and nginx stayed on `18080`/`18443`.
+Only the gandazgul staging ref moved; nothing was deployed to rafag.
+
+### Rafag final-tree handoff
+
+Start the final merge review against `origin/stable/rafag` at `e13612a0` or
+rebuild the before contract if it moved. The offline candidate uses the
+integration route and edge manifests and keeps rafag's own app settings,
+sealed secrets, backup jobs, and `franken-vault-volume` owner. When merging:
+
+1. Keep rafag's substitutions, app list, and branch-only overrides that do
+   not refer to retired chart keys. Preserve the Home Assistant ZBT-2
+   mapping, Radarr's writable `franken-vault-volume:public/films`, and
+   Tdarr's `TDARR_MEDIA_CLAIM` override.
+2. Remove the old Resilio nginx `custom-http-errors` patch. Replace the old
+   Plex `persistence.films.subPath` patch with the effective writable films
+   mount already in `plex-app-template-values`. Keep the legacy values
+   inputs and generated Secrets for recovery.
+3. Resolve the branch conflicts in the rafag root and SealedSecret, Traefik,
+   nginx, the Flux install script, the node bootstrap files, and the
+   rafag SSH note during Child 4's final merge. Preserve rafag's local
+   configuration. The offline app check does not authorize an edge or
+   bootstrap change on rafag.
+4. Capture the running image digests, claim ownership, device and port
+   inventory, and the currently working SFTP endpoint. Pin moving image
+   tags to the running images before starting the cutover. Then run the
+   [rafag live checks](traefik-host-checklist.md#rafag-final-tree-live-checks)
+   once against the final tree, not intermediate app batches.
+
+### Revert a chart-name change
+
+Use the [batch revert checks](#revert-one-batch) with this difference: retain
+`spec.upgrade.chartNameChangeStrategy: InPlaceUpdate` in the inverse commit.
+An exact revert that removes it would make Flux uninstall the replacement
+before returning to the old chart. Restore the old chart source, Ingress and
+values reference together. Keep the same running image digest in the restored
+chart's values for any moving tag. Compare the recovery render with the
+last good inventory, then check the same claims and existing records. Do not
+uninstall the release, delete a claim, or put a snapshot over current writes.
