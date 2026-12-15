@@ -220,4 +220,80 @@ remaining compatibility hosts are `budget`, `configs`, `ha`, `movies`, `pass`,
   100 MB, pull by the recorded digest, and artifact cleanup succeeded.
 
 See [batch verification and recovery](traefik-operations.md#standard-app-route-batches-on-gandazgul)
-for Flux checks, rollback, and rafag static results.
+for Flux checks and rollback.
+
+## S3 gandazgul batch checks
+
+The live checks below matched all 35 original app responses and HTTP
+redirects on Traefik's primary ports. Each used the original TLS SNI and
+matched the Gateway leaf fingerprint. All 34 Forecastle name/URL pairs
+matched, including the configured Plex URL.
+
+| Applied revision | Hosts converted in this batch | Live Ingresses / HTTPRoutes |
+| --- | --- | --- |
+| `4e1e400` (before Batch 1) | None | 10 / 26 |
+| `82535a1` (Batch 1) | `budget`, `pass`, `seedbox`, `movies`, `tv` | 5 / 31 |
+| `aa470e9` (Batch 2) | `configs`, `ha`, `paperless`, `resilio`, `zwave` | 0 / 36 |
+| `194a3b7` (Batch 3) | None on gandazgul; archived chart source retired | 0 / 36 |
+
+At `82535a1`, the five hosts had no Ingress, and each had one HTTPRoute
+with current `Accepted=True` and `ResolvedRefs=True` and a ready backend.
+`websecure` was Programmed. The five Forecastle entries now come from
+HTTPRoutes. The owner separately confirmed access to existing records.
+See [Batch 1 evidence](traefik-operations.md#batch-1-straightforward-web).
+
+At `aa470e9`, all five Batch 2 routes had current `Accepted=True`,
+`ResolvedRefs=True` and ready endpoints on the expected ports. The 36 live
+routes include the Traefik dashboard. The editor returned HTTP `200` on
+the LAN with normal DNS. HA returned WebSocket `101` and `auth_required`
+through the primary edge. See [Batch 2 evidence](traefik-operations.md#batch-2-applied-on-gandazgul)
+for the internal Redis and ZWaveJS checks and the owner's app, hardware,
+and editor checks.
+
+At `194a3b7`, routes, Services, and edge ports matched Batch 2. The archived
+source and its references were gone. See
+[Batch 3 evidence](traefik-operations.md#batch-3-archived-source-retired).
+
+After each [S3 batch](traefik-operations.md#s3-batch-gate-and-current-evidence):
+
+- Repeat all 35 host checks in the S0 table against the primary edge. Use
+  the S2 Flower Shop behavior: HTTP `401` without credentials, and the
+  application with valid credentials. Verify the TLS leaf and SNI and the
+  HTTP-to-HTTPS redirect separately from app redirects.
+- Compare all 34 Forecastle name/URL pairs and their discovery sources.
+  Keep exactly one configured Plex entry. Expect one current `Accepted=True`
+  and `ResolvedRefs=True` HTTPRoute per migrated host on `websecure`, no
+  matching Ingress, and a ready endpoint on the backend Service. At S3,
+  confirm 35 app routes plus the Traefik dashboard, zero Ingresses, unchanged
+  edge providers, and nginx still on `18080` and `18443`.
+- Record authenticated and stateful app checks separately from direct
+  responses. For ActualBudget, open a known budget, not a fresh account.
+  For ZWaveJS, verify the controller responds and Home Assistant can still
+  use the internal Service on port `3000`. Confirm the UI route uses port
+  `80`. For Paperless, verify an existing document and process a disposable
+  document; verify an Immich background job completes using Redis DB 8.
+- At the editor batch, from a LAN client use normal DNS for
+  `configs.dumbhome.uk`, open the editor, and verify that it opens `/config`.
+  From off-LAN, send the request to the primary edge with TLS SNI for
+  `configs.dumbhome.uk` and require HTTP `403`. A DNS lookup failure is not a
+  pass. Verify the main Home Assistant hostname is still reachable outside
+  the LAN and its WebSocket sends the authentication challenge.
+
+## Rafag final-tree live checks
+
+Use the [offline merge handoff](traefik-operations.md#rafag-final-tree-handoff)
+first. Record the live before and after inventory on the final Epic tree,
+including previously working endpoint and port pairs. Do not deploy
+intermediate batches on rafag. Do not record a live pass from a Helm render.
+
+| App or endpoint | Check with existing data or a normal client |
+| --- | --- |
+| Shared web apps | Use the same kinds of records and protocol checks as gandazgul. Verify the rafag-specific mounts, including the writable films path, and record the Home Assistant USB device and editor backend. |
+| Config editor and Home Assistant | On the LAN, check normal `configs` DNS and the editor directory. From off-LAN, send the TLS request against the primary edge and require `403`. Verify normal public Home Assistant reachability and the WebSocket authentication challenge. |
+| PhotoPrism | Open an existing photo through `photos`; verify originals and the existing SQLite index are on the expected mounts. |
+| Sharry | Retrieve an existing share through `share` and send a test mail. Check that signup is closed. |
+| Overseerr | Open an existing request through `media`. Check that the data is still in Overseerr. |
+| Plex `32400` | Play an item from the same library through the existing endpoint. Check the bound transcode claim and the device access used before cutover. |
+| MQTT `1883` | Publish and subscribe with the existing clients and endpoint. Use a disposable topic. |
+| SFTPGo | Open the UI. Use authenticated WebDAV on `webdav`. Transfer a disposable file via the previously working native SFTP endpoint; do not test native SFTP through the removed HTTP host. |
+| Immich | Upload through the HTTPS host with a transfer that takes more than 60 seconds. Verify the asset appears in the existing library and the external photos remain read-only. |

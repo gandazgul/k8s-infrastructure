@@ -43,3 +43,18 @@ resources:
   - ../../../apps/Daybook.yaml
   - ../../../apps/FlowerShop.yaml
 #  - ../../../apps/WarmCorner.yaml
+patches:
+  - patch: |
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: prowlarr
+        namespace: default
+      spec:
+        values:
+          controllers:
+            main:
+              containers:
+                prowlarr:
+                  image:
+                    digest: sha256:03184cff528b4b607eed5b0f03cc26589683dc847750206565ac013152fa364e
