@@ -279,12 +279,46 @@ After each [S3 batch](traefik-operations.md#s3-batch-gate-and-current-evidence):
   pass. Verify the main Home Assistant hostname is still reachable outside
   the LAN and its WebSocket sends the authentication challenge.
 
+## S4 live checks
+
+Use the [S4 operations procedure](traefik-operations.md#s4-remove-the-standby-on-gandazgul)
+for source, owner and edge checks. Record the date, cluster, exact applied
+revision and test location. Compare with that cluster's reviewed live
+baseline, not just the counts in a build.
+
+- Require no Ingress or IngressClass and no nginx edge controller, chart
+  source, admission webhook, or default error backend. Traefik alone serves
+  80/443; the previous standby ports are no longer bound. Require a
+  programmed `websecure` listener, one current `Accepted=True` and
+  `ResolvedRefs=True` route per expected host, and ready app backends.
+- Repeat each host's HTTPS path, status and application marker. Use the
+  origin IP and original host and TLS name. Compare the public leaf with
+  `kube-system/internal-ingress-cert`; require ECDSA P-384 and HTTP 301/308
+  to the same HTTPS host. An unknown host gets Traefik's plain-text 404;
+  a known missing app path gets the application's own response.
+- Compare Forecastle's exact name/URL pairs, including explicitly configured
+  entries and no duplicates. On gandazgul, match all 34 pairs, including
+  the configured Plex link. Check normal LAN DNS for `flowers` and `bears`.
+- From the gandazgul LAN, open `https://ingress.dumbhome.uk/dashboard/`.
+  `/api/version` works from the LAN; `/` is not routed. From off-LAN, use
+  the origin with the same TLS name and require HTTP 403 for both protected
+  paths, even with a forged LAN forwarded address. DNS, TLS and connection
+  errors do not pass. Confirm Traefik permits cross-provider references to
+  `api@internal` only from `kube-system`.
+- Record application and owner checks separately from direct HTTP results.
+  Where deployed, repeat [Flower Shop auth and body-size checks](traefik-operations.md#first-s2-cutover),
+  Transmission's `/` redirect to `/transmission/web/`, HA live WebSocket
+  state, Outline two-client edits, BookOrbit Kobo sync, Harbor's push of a
+  layer over 100 MB and pull by digest, and an Immich upload lasting over
+  60 seconds. Verify a large upload of at least 1 GB and app-side completion.
+  Use disposable data for writes and remove it after verification.
+
 ## Rafag final-tree live checks
 
-Use the [offline merge handoff](traefik-operations.md#rafag-final-tree-handoff)
-first. Record the live before and after inventory on the final Epic tree,
-including previously working endpoint and port pairs. Do not deploy
-intermediate batches on rafag. Do not record a live pass from a Helm render.
+Use the [rafag handoff](traefik-operations.md#rafag-final-tree-handoff) first.
+Record the live before and after inventory on the final Epic tree, including
+previously working endpoint and port pairs. Do not deploy intermediate
+batches on rafag. Do not record a live pass from a Helm render.
 
 | App or endpoint | Check with existing data or a normal client |
 | --- | --- |
