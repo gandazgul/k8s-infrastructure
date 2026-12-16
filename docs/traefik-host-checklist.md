@@ -313,6 +313,41 @@ baseline, not just the counts in a build.
   60 seconds. Verify a large upload of at least 1 GB and app-side completion.
   Use disposable data for writes and remove it after verification.
 
+### Gandazgul staging evidence — 2026-12-15 UTC
+
+`home` reconciled S4 revision `f8baf0d0dbb383eb2e39a23f3b026db2980faca9`
+from `worktree/migrate-ingress-nginx-to-traefik-gateway-api-tra-99718de3`.
+The Git source and the `gateway-api-crds`, `kube-system`, `gandazgul`, and
+`default/flower-shop` owners were Ready on that revision. Traefik rolled out
+with its Gateway and CRD providers, neither Ingress provider, and one
+NodePort Service on 80/443 with `externalTrafficPolicy: Local`. Flux removed
+the nginx controller, source, webhook, class, and standby release. Origin
+connections to 18080 and 18443 were refused.
+
+From the operator workstation, all 35 app hosts matched the direct origin
+status, application marker, TLS leaf, and HTTP-to-HTTPS redirect checks.
+The leaf matched the public ECDSA P-384 certificate in
+`kube-system/internal-ingress-cert`. All 36 routes were current on programmed
+`websecure` with ready app backends. All 34 Forecastle name/URL pairs
+matched, including Plex. An unknown host returned Traefik's plain-text 404;
+a missing Immich API path returned the app's JSON 404. Transmission returned
+302 to `/transmission/web/`.
+
+The LAN resolver at `10.1.1.2` returned the origin for `flowers` and `bears`.
+The workstation's default resolver returned public proxy addresses for those
+names. Direct origin requests with missing or invalid credentials and a
+forwarded LAN address returned Basic 401 for both hosts. The dashboard and
+API returned 200 from the operator workstation and the dashboard host root
+returned 404. Home Assistant returned WebSocket 101 and `auth_required`.
+Harbor returned 200 at the portal and a registry Bearer challenge at `/v2/`.
+
+The gandazgul owner confirmed that the manual checks passed before S4. This
+is prior evidence, not a repeat on `f8baf0d`. Before promotion to `main`,
+record the owner results on the exact reviewed revision: off-LAN dashboard
+denial, normal DNS from a LAN client, authenticated Flower Shop and body-size
+checks, HA live state, Outline collaboration, Kobo sync, Harbor push and pull,
+and Immich and large uploads.
+
 ## Rafag final-tree live checks
 
 Use the [rafag handoff](traefik-operations.md#rafag-final-tree-handoff) first.

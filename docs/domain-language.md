@@ -4,12 +4,12 @@ A GitOps repository for a home-lab Kubernetes cluster on Fedora server managed
 with [Flux v2](https://toolkit.fluxcd.io/). The cluster is a single-node control-plane+worker running on a small
 business server. Storage uses local host-path PVs mapped to three HDD mount points (`/media/main`, `/media/backup`,
 `/media/yasr`). The domain `dumbhome.uk` uses Cloudflare DNS and certificates
-from cert-manager (Let's Encrypt with Cloudflare DNS-01). On gandazgul staging,
-Traefik serves ports 80 and 443. Flower Shop and the migrated standard apps
-use HTTPRoutes. Traefik's compatibility provider still serves 10 nginx-class
-Ingresses. The ingress-nginx controller stays on ports 18080 and 18443 for
-rollback. See the [host checklist](traefik-host-checklist.md#standard-app-batches-gandazgul-lan)
-for the staging inventory.
+from cert-manager (Let's Encrypt with Cloudflare DNS-01). The final edge
+configuration uses Traefik on ports 80 and 443. Traefik redirects HTTP to
+HTTPS, terminates TLS at the Gateway's `websecure` listener, and forwards
+requests through HTTPRoutes. It does not enable either Ingress provider or
+install ingress-nginx. See the [host checklist](traefik-host-checklist.md#s4-live-checks)
+for the live release checks.
 
 **Node version (build scripts):** v24 (.nvmrc)
 
@@ -24,7 +24,7 @@ for the staging inventory.
 | **backup-volume**        | The 4Ti HDD at `/media/backup` used as rdiff-backup destination for incremental backups                                        |                  |
 | **Flux Kustomization**   | A `kustomize.toolkit.fluxcd.io/v1.Kustomization` that tells Flux which directory to sync and apply                             | Kustomization    |
 | **HelmRelease**          | A `helm.toolkit.fluxcd.io/v2.HelmRelease` wrapping a Helm chart installation via Flux                                          |                  |
-| **Generic overlay**      | The `apps/generic/base/` + `apps/generic/overlays/<app>/` Kustomize pattern. Web apps configure the base HTTPRoute or replace it with their own. Non-web apps such as Samba remove it. |                  |
+| **Generic overlay**      | The `apps/generic/base/` + `apps/generic/overlays/<app>/` Kustomize pattern. A web overlay supplies a Deployment, a Service, and an HTTPRoute. A non-web overlay such as Samba can remove the route. |                  |
 | **Sealed Secret**        | A `SealedSecret` resource encrypted by kubeseal; the cluster's SealedSecretsController decrypts it to a plain Secret           |                  |
 | **Reflector**            | The emberstack/reflector add-on that auto-mirrors Secrets across namespaces via annotations                                    |                  |
 | **Cluster config**       | A per-user directory under `clusters/<username>/` containing `ClusterKustomization.yaml`, `secrets.env`, and `sealed-secret/`  |                  |
@@ -33,10 +33,10 @@ for the staging inventory.
 | **Torrent inbox**        | YASR-backed drop folder at `/media/yasr/configs/book-ingest/inbox` mounted into `book-ingest` as `/inbox`                      |                  |
 | **_needs-review**        | Audiobookshelf review folder at `/media/main/public/Books/_needs-review` for imports whose author/book layout is uncertain     |                  |
 | **CNPG**                 | CloudNative PostgreSQL operator — manages PostgreSQL clusters via `postgresql.cnpg.io/v1.Cluster` resources                    |                  |
-| **Gateway**              | Gateway API resource that declares listeners and TLS. `kube-system/traefik` terminates HTTPS for attached routes using `internal-ingress-cert`. |                  |
-| **HTTPRoute**            | Gateway API resource that attaches to a Gateway listener and matches HTTP hosts and paths. It can forward to a Service or return a redirect. App routes attach to `websecure`. |                  |
-| **Compatibility Ingress** | An nginx-class Ingress still served by Traefik's compatibility provider on the primary ports. |                  |
-| **Forecastle**           | Service discovery dashboard that lists apps from Ingress and HTTPRoute annotations and explicit app entries. It does not configure routing or TLS. |                  |
+| **Traefik**              | The edge controller and proxy that implements Gateway API. It serves the Gateway and its attached HTTPRoutes. | Gateway (resource) |
+| **Gateway**              | The Gateway API resource that declares listeners and owns HTTPS/TLS configuration. `kube-system/traefik` uses `internal-ingress-cert` on the `websecure` listener. | Traefik (controller) |
+| **HTTPRoute**            | The Gateway API resource that matches app hosts and paths and routes requests to a Service. App routes attach to the Gateway's `websecure` listener and do not configure TLS. | Ingress, IngressRoute |
+| **Forecastle**           | Dashboard that lists apps from HTTPRoute annotations and explicit entries such as Plex. It does not configure routing or TLS. |                  |
 | **ACME**                 | Let's Encrypt certificate issuance; this cluster uses DNS-01 via Cloudflare API                                                |                  |
 
 ### Host SSH
@@ -55,7 +55,7 @@ for the staging inventory.
 | File                                        | Purpose                                                                                                             |
 |---------------------------------------------|---------------------------------------------------------------------------------------------------------------------|
 | `clusters/<user>/ClusterKustomization.yaml` | Root Flux Kustomization per cluster; pulls everything else via `path:`                                              |
-| `infrastructure/kube-system/`               | Bulk of core infra Flux Kustomization manifests (Storage, Monitoring, IngressNginx, CertManagerKustomization, etc.) |
+| `infrastructure/kube-system/`               | Bulk of core infra Flux Kustomization manifests (Storage, Monitoring, Traefik, CertManagerKustomization, etc.) |
 | `infrastructure/setup/install-flux.sh`      | Bootstraps a new cluster: installs Flux, Sealed Secrets, GitRepo source, and runs configure-cluster                 |
 | `infrastructure/setup/configure-cluster.sh` | Encrypts secrets.env → SealedSecret and generates per-app value secrets                                             |
 | `containers/container-build.js`             | Orchestrates podman multi-arch builds for all custom containers                                                     |

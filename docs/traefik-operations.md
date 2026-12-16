@@ -1320,8 +1320,11 @@ objects to make the inventory match.
    exactly one `websecure` HTTPRoute to `zigbee2mqtt:8080` and no Ingress.
    Do not install it to verify the render.
 2. Publish the reviewed SHA as a fast-forward to the confirmed gandazgul
-   staging branch only. Reconcile the Git source, then `gateway-api-crds`,
-   `kube-system`, `gandazgul` and `default/flower-shop` with `--context home`.
+   staging branch only. If the Epic and staging histories diverge, merge the
+   reviewed S4 tree on top of the verified staging tip and check the merged
+   tree before publication. Do not force-push. Reconcile the Git source, then
+   `gateway-api-crds`, `kube-system`, `gandazgul` and `default/flower-shop`
+   with `--context home`.
    Use the [batch reconciliation commands](#revert-one-batch). Verify the
    source artifact and owners match the new SHA. Check current Ready
    conditions, then wait for `deployment/traefik` to finish rolling out.
@@ -1373,6 +1376,10 @@ swap, put nginx on primary ports, or uninstall stateful apps.
   `grafana:3000`, and `prometheus-k8s:9090`. No S4 resources were applied by
   these checks.
 
+For the exact applied gandazgul revision and direct results, see
+[gandazgul staging evidence](traefik-host-checklist.md#gandazgul-staging-evidence--2026-12-15-utc).
+Keep the application and owner results separate from that evidence.
+
 ## Rafag final-tree handoff
 
 ### Review the merge offline
@@ -1400,6 +1407,26 @@ reviewed final Epic tree, not an intermediate route batch.
    the merge baseline and the exact candidate SHA separately from any live
    result.
 
+#### Offline merge evidence — 2026-12-15 UTC
+
+The local `test/rafag-traefik-s4` merge
+`87174ef25b4e875c83ff98dbb104314a20a30765` combines the reviewed
+`stable/rafag` baseline `e13612a0a8604ac77d324395ef04c3fd41418b43` and S4 edge
+commit `4fbe574`. The rendered source still selects `stable/rafag`.
+
+On that exact merge, 34 strict Flux builds and 25 Helm renders with
+representative inputs produced 35 unique HTTP hosts. They included one
+`kube-system/traefik` HelmRelease and no Ingress, IngressClass, nginx edge,
+error backend, or Zigbee2MQTT. Chart `2.6.0`, selected by Flaresolverr's
+`>=2.0.1` rule, rendered one route to `flaresolverr:8191`. The USB mapping,
+writable films, Tdarr media claim, and Plex, MQTT and SFTP Service ports
+remain. This is offline evidence, not a deployable candidate for the current
+branch. `stable/rafag` advanced to `6a99ba7d` after this test. Rafa must merge
+and render from the current tip, preserve the Tdarr overlay and Home
+Assistant `/media` mount added on his branch, and compare the exact revision
+that Flux applies against his live baseline. Do not publish the old test
+merge.
+
 ### Before Rafa selects the final revision
 
 1. Verify rafag's context and save the current branch and applied SHA.
@@ -1413,11 +1440,11 @@ reviewed final Epic tree, not an intermediate route batch.
    tags to the running digests before cutover. The gandazgul Batch 2 backup
    exception does not apply. Review [chart recovery](#revert-a-chart-name-change)
    before the cutover.
-3. Check the `GitRepository` rendered by the rafag root. Its branch must
-   match the branch that Rafa will select; the root can apply this object
-   back over a manual patch. Prefer a fast-forward of `stable/rafag` to the
-   reviewed final tree after Rafa approves publication. If testing a separate
-   published branch, the rendered source must select that same branch. Check
+3. Preserve the bootstrap-managed `GitRepository` named `k8s-infrastructure`
+   in `kube-system`. Commit `2bb53ace` removed its duplicate declaration from
+   the rafag root. Confirm the candidate does not restore that file and the
+   live source selects the intended branch. Prefer a fast-forward of
+   `stable/rafag` to the reviewed tree after Rafa approves publication. Check
    the full remote SHA before selection. Do not run `change-branch.sh` to
    select an intermediate or unpublished branch.
 4. Using the verified rafag context, apply the reviewed declarations
