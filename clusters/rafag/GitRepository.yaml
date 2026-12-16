@@ -4,10 +4,11 @@ kind: GitRepository
 metadata:
   name: k8s-infrastructure
   namespace: kube-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
-  ignore: 'clusters/**/apps/values/
-
-    '
+  ignore: |
+    clusters/**/apps/values/
   interval: 1m0s
   ref:
     branch: stable/rafag

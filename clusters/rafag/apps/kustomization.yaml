@@ -171,3 +171,34 @@ patches:
                     securityContext:
                       supplementalGroups:
                         - 999
+  - target:
+      kind: Kustomization
+      name: tdarr
+    patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: tdarr
+        namespace: default
+      spec:
+        patches:
+          - target:
+              kind: Deployment
+              name: tdarr
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: tdarr
+                namespace: default
+              spec:
+                template:
+                  spec:
+                    volumes:
+                      - name: tz-config
+                      - name: transcode-cache
+                      - name: yasr-volume
+                      - name: backup-volume
+                      - name: main-volume
+                        persistentVolumeClaim:
+                          claimName: franken-vault-volume
