@@ -10,13 +10,9 @@ if (!imageName) {
     console.error('DOCKER:BUILD', 'Please specify an image name with --image=');
     process.exit(1);
 }
-if (!/^[a-zA-Z0-9._-]+$/.test(imageName)) {
-    console.error('DOCKER:BUILD', 'Invalid --image= value: only alphanumeric, dot, dash and underscore are allowed');
-    process.exit(1);
-}
 
 const stdio = [process.stdin, process.stdout, process.stderr];
-const ioOptions = { detached: true, shell: false, stdio };
+const ioOptions = { detached: true, shell: true, stdio };
 const username = execSync('whoami').toString('ascii').trim();
 const imageNameLatest = `docker.io/${username}/${imageName}:latest`;
 
@@ -34,11 +30,11 @@ process.on('SIGINT', () => {
     process.exit(0);
 });
 
-const runArgs = ['run', '--rm', `--name=${imageName}`, imageNameLatest, ...argv._.map(String)];
+const runCommand = `podman run --rm --name=${imageName} ${imageNameLatest} ${argv._.join(' ')}`;
 
 try {
-    console.info('CONTAINERS:RUN', `Running: podman ${runArgs.join(' ')}`);
-    exec('podman', runArgs, ioOptions);
+    console.info('CONTAINERS:RUN', `Running: ${runCommand}`);
+    exec(runCommand, ioOptions);
 }
 catch (error) {
     console.error('ERROR!');
