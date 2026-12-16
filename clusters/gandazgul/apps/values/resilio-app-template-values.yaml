@@ -1,0 +1,13 @@
+---
+persistence:
+  sync:
+    existingClaim: main-volume
+    globalMounts:
+    - path: /sync
+      subPath: btsync
+controllers:
+  main:
+    containers:
+      resilio-resilio-sync:
+        env:
+          UMASK: ''

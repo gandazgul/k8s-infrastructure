@@ -3,8 +3,13 @@
 A GitOps repository for a home-lab Kubernetes cluster on Fedora server managed
 with [Flux v2](https://toolkit.fluxcd.io/). The cluster is a single-node control-plane+worker running on a small
 business server. Storage uses local host-path PVs mapped to three HDD mount points (`/media/main`, `/media/backup`,
-`/media/yasr`). The domain `dumbhome.uk` routes to the cluster via Cloudflare DNS and NGINX Ingress with cert-manager
-(Let's Encrypt + Cloudflare DNS-01).
+`/media/yasr`). The domain `dumbhome.uk` uses Cloudflare DNS and certificates
+from cert-manager (Let's Encrypt with Cloudflare DNS-01). On gandazgul staging,
+Traefik serves ports 80 and 443. Flower Shop and the migrated standard apps
+use HTTPRoutes. Traefik's compatibility provider still serves 10 nginx-class
+Ingresses. The ingress-nginx controller stays on ports 18080 and 18443 for
+rollback. See the [host checklist](traefik-host-checklist.md#standard-app-batches-gandazgul-lan)
+for the staging inventory.
 
 **Node version (build scripts):** v24 (.nvmrc)
 
@@ -19,7 +24,7 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 | **backup-volume**        | The 4Ti HDD at `/media/backup` used as rdiff-backup destination for incremental backups                                        |                  |
 | **Flux Kustomization**   | A `kustomize.toolkit.fluxcd.io/v1.Kustomization` that tells Flux which directory to sync and apply                             | Kustomization    |
 | **HelmRelease**          | A `helm.toolkit.fluxcd.io/v2.HelmRelease` wrapping a Helm chart installation via Flux                                          |                  |
-| **Generic overlay**      | The `apps/generic/base/` + `apps/generic/overlays/<app>/patches/` Kustomize pattern for custom (non-Helm) apps                 |                  |
+| **Generic overlay**      | The `apps/generic/base/` + `apps/generic/overlays/<app>/` Kustomize pattern. Web apps configure the base HTTPRoute or replace it with their own. Non-web apps such as Samba remove it. |                  |
 | **Sealed Secret**        | A `SealedSecret` resource encrypted by kubeseal; the cluster's SealedSecretsController decrypts it to a plain Secret           |                  |
 | **Reflector**            | The emberstack/reflector add-on that auto-mirrors Secrets across namespaces via annotations                                    |                  |
 | **Cluster config**       | A per-user directory under `clusters/<username>/` containing `ClusterKustomization.yaml`, `secrets.env`, and `sealed-secret/`  |                  |
@@ -28,7 +33,10 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 | **Torrent inbox**        | YASR-backed drop folder at `/media/yasr/configs/book-ingest/inbox` mounted into `book-ingest` as `/inbox`                      |                  |
 | **_needs-review**        | Audiobookshelf review folder at `/media/main/public/Books/_needs-review` for imports whose author/book layout is uncertain     |                  |
 | **CNPG**                 | CloudNative PostgreSQL operator — manages PostgreSQL clusters via `postgresql.cnpg.io/v1.Cluster` resources                    |                  |
-| **Forecastle**           | Service discovery dashboard (stakater/Forecastle) that lists apps via ingress annotations                                      |                  |
+| **Gateway**              | Gateway API resource that declares listeners and TLS. `kube-system/traefik` terminates HTTPS for attached routes using `internal-ingress-cert`. |                  |
+| **HTTPRoute**            | Gateway API resource that attaches to a Gateway listener and matches HTTP hosts and paths. It can forward to a Service or return a redirect. App routes attach to `websecure`. |                  |
+| **Compatibility Ingress** | An nginx-class Ingress still served by Traefik's compatibility provider on the primary ports. |                  |
+| **Forecastle**           | Service discovery dashboard that lists apps from Ingress and HTTPRoute annotations and explicit app entries. It does not configure routing or TLS. |                  |
 | **ACME**                 | Let's Encrypt certificate issuance; this cluster uses DNS-01 via Cloudflare API                                                |                  |
 
 ### Host SSH
@@ -51,7 +59,7 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 | `infrastructure/setup/install-flux.sh`      | Bootstraps a new cluster: installs Flux, Sealed Secrets, GitRepo source, and runs configure-cluster                 |
 | `infrastructure/setup/configure-cluster.sh` | Encrypts secrets.env → SealedSecret and generates per-app value secrets                                             |
 | `containers/container-build.js`             | Orchestrates podman multi-arch builds for all custom containers                                                     |
-| `apps/generic/base/`                        | Reusable base Deployment + Service + Ingress for custom apps                                                        |
+| `apps/generic/base/`                        | Reusable Deployment, Service, and HTTPRoute for custom apps                                                        |
 
 ### Config Files
 
@@ -83,11 +91,13 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
     - Use `${VAR}` substitution via Flux `postBuild.substituteFrom` (from Sealed Secrets)
 
 2. **Generic Kustomize overlay pattern** — For custom or non-Helm apps (Goaly, Mealie, Tow, etc.):
-    - Base template at `apps/generic/base/` (Deployment + Service + Ingress)
+    - Base template at `apps/generic/base/` (Deployment, Service, and HTTPRoute)
     - Per-app overlay at `apps/generic/overlays/<app>/` with patches in
       `patches/`
     - Patches use `allowNameChange: true` to rename the resources from
-      `deployment` → `<app>`
+      `deployment` to `<app>`. A web overlay sets its hostname, path, and
+      same-namespace Service with a numeric Service port. Samba deletes the
+      inherited route. Flower Shop deletes it and keeps its own protected route.
     - App definition in `apps/<App>.yaml` is a Flux `Kustomization` pointing to the overlay path
 
 ### CronJob Deployment

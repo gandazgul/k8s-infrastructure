@@ -1,0 +1,26 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: prometheus
+  namespace: monitoring
+  annotations:
+    forecastle.stakater.com/appName: "Prometheus"
+    forecastle.stakater.com/group: "Management"
+    forecastle.stakater.com/expose: "true"
+    forecastle.stakater.com/icon: "https://raw.githubusercontent.com/stakater/ForecastleIcons/master/prometheus.png"
+    forecastle.stakater.com/url: "https://prometheus.${CLUSTER_DOMAIN_NAME}/"
+spec:
+  parentRefs:
+  - name: traefik
+    namespace: kube-system
+    sectionName: websecure
+  hostnames:
+  - prometheus.${CLUSTER_DOMAIN_NAME}
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: prometheus-k8s
+      port: 9090

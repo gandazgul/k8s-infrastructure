@@ -8,6 +8,9 @@ spec:
   interval: 1h
   path: ./apps/generic/overlays/flower-shop/
   prune: true
+  dependsOn:
+  - name: kube-system
+    namespace: kube-system
   sourceRef:
     kind: GitRepository
     name: k8s-infrastructure
