@@ -49,20 +49,17 @@ spec:
         subPath: configs/headlamp/kube/
     service:
       port: 4466
-    ingress:
+    httpRoute:
       enabled: true
-      ingressClassName: nginx
+      parentRefs:
+      - name: traefik
+        namespace: kube-system
+        sectionName: websecure
+      hostnames:
+      - dashboard.${CLUSTER_DOMAIN_NAME}
       annotations:
         forecastle.stakater.com/appName: "Headlamp"
         forecastle.stakater.com/group: "Management"
         forecastle.stakater.com/expose: "true"
         forecastle.stakater.com/icon: "https://headlamp.dev/img/logo.svg"
-      hosts:
-        - host: dashboard.${CLUSTER_DOMAIN_NAME}
-          paths:
-            - path: /
-              type: ImplementationSpecific
-      tls:
-        - secretName: internal-ingress-cert
-          hosts:
-            - dashboard.${CLUSTER_DOMAIN_NAME}
+        forecastle.stakater.com/url: "https://dashboard.${CLUSTER_DOMAIN_NAME}/"

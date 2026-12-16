@@ -1,0 +1,10 @@
+---
+apiVersion: v2
+name: paperless
+description: Paperless and its existing Redis workload in one Helm release
+version: 9.0.0
+dependencies:
+- name: app-template
+  version: 5.4.0
+- name: redis
+  version: 15.7.6

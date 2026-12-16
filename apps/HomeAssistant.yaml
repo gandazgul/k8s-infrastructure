@@ -1,4 +1,14 @@
 ---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: home-assistant-codeserver-lan
+  namespace: default
+spec:
+  ipAllowList:
+    sourceRange:
+    - ${LAN_DNS_ALLOWED_CIDR}
+---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -6,91 +16,183 @@ metadata:
   namespace: default
 spec:
   interval: 1h
-  chart:
-    spec:
-      chart: home-assistant
-      version: 11.1.0
-      sourceRef:
-        kind: HelmRepository
-        name: k8s-at-home
-        namespace: kube-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
   valuesFrom:
-    - kind: Secret
-      name: home-assistant-values
-      optional: true
+  - kind: Secret
+    name: home-assistant-app-template-values
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: home-assistant
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: home-assistant(-codeserver)?
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    resources:
-      requests:
-        cpu: 200m
-        memory: 1Gi
-      limits:
-        memory: 4Gi
-    controllerType: deployment
-    image:
-      tag: stable
-      pullPolicy: Always
-    env:
-      TZ: "${CLUSTER_TIME_ZONE}"
-    hostNetwork: true
-    securityContext:
-      privileged: true
-    # USB device configuration is now cluster-specific via valuesFrom
-    # See clusters/<cluster-name>/apps/values/home-assistant-values.yaml
-    ingress:
+    global:
+      nameOverride: home-assistant
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+    controllers:
       main:
-        enabled: true
-        hosts:
-        - host: ${HASS_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-        tls:
-        - hosts:
-          - ${HASS_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
-        annotations:
-          kubernetes.io/ingress.class: "nginx"
-          nginx.org/websocket-services: home-assistant
-          forecastle.stakater.com/expose: "true"
-          forecastle.stakater.com/icon: "https://${HASS_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}/static/icons/favicon-192x192.png"
-          forecastle.stakater.com/appName: "Home Assistant"
-    persistence:
-      # usb:
-      #   enabled: true
-      #   hostPath: /dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_e258ac37e35fec11af99305f25bfaa52-if00-port0
-      config:
-        enabled: true
-        existingClaim: yasr-volume
-        subPath: configs/hass
-    metrics:
-      enabled: true
-    addons:
+        strategy: Recreate
+        revisionHistoryLimit: 3
+        containers:
+          home-assistant:
+            image:
+              repository: homeassistant/home-assistant
+              tag: stable
+              pullPolicy: Always
+            env:
+              TZ: ${CLUSTER_TIME_ZONE}
+            securityContext:
+              privileged: true
+            resources:
+              requests:
+                cpu: 200m
+                memory: 1Gi
+              limits:
+                memory: 4Gi
+            ports:
+            - name: http
+              containerPort: 8123
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                type: TCP
+                port: 8123
+              readiness:
+                enabled: true
+                type: TCP
+                port: 8123
+              startup:
+                enabled: true
+                type: TCP
+                port: 8123
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+          codeserver:
+            image:
+              repository: codercom/code-server
+              tag: 3.9.2
+              pullPolicy: IfNotPresent
+            securityContext:
+              runAsUser: 0
+            args:
+            - --auth
+            - none
+            - --user-data-dir
+            - /config/.vscode
+            - --extensions-dir
+            - /config/.vscode
+            - --port
+            - "12321"
+            - /config
+            ports:
+            - name: codeserver
+              containerPort: 12321
+              protocol: TCP
+    service:
+      main:
+        forceRename: home-assistant
+        controller: main
+        ports:
+          http:
+            port: 8123
+            targetPort: http
       codeserver:
-        enabled: true
-        workingDir: "/config"
-        args:
-        - --auth
-        - "none"
-        - --user-data-dir
-        - "/config/.vscode"
-        - --extensions-dir
-        - "/config/.vscode"
-        ingress:
-          enabled: true
-          annotations:
-            kubernetes.io/ingress.class: "nginx"
-            forecastle.stakater.com/expose: "true"
-            forecastle.stakater.com/icon: "https://raw.githubusercontent.com/coder/code-server/main/src/browser/media/pwa-icon-512.png"
-            forecastle.stakater.com/appName: "Config Editor"
-            forecastle.stakater.com/group: "Management"
-          hosts:
-          - host: configs.${CLUSTER_DOMAIN_NAME}
-            paths:
-            - path: /
-          tls:
-          - hosts:
-            - configs.${CLUSTER_DOMAIN_NAME}
-            secretName: internal-ingress-cert
-        volumeMounts:
-        - name: config
-          mountPath: /config
+        controller: main
+        ports:
+          codeserver:
+            port: 12321
+            targetPort: codeserver
+    persistence:
+      config:
+        existingClaim: yasr-volume
+        advancedMounts:
+          main:
+            home-assistant:
+            - path: /config
+              subPath: configs/hass
+            codeserver:
+            - path: /config
+    rawResources:
+      # Keep the existing scrape job and Service selector during the chart change.
+      metrics:
+        forceRename: home-assistant
+        manifest:
+          apiVersion: monitoring.coreos.com/v1
+          kind: ServiceMonitor
+          metadata:
+            namespace: default
+          spec:
+            selector:
+              matchLabels:
+                app.kubernetes.io/instance: home-assistant
+                app.kubernetes.io/name: home-assistant
+            endpoints:
+            - port: http
+              interval: 1m
+              scrapeTimeout: 30s
+              path: /api/prometheus
+    route:
+      main:
+        kind: HTTPRoute
+        forceRename: home-assistant
+        annotations:
+          forecastle.stakater.com/appName: Home Assistant
+          forecastle.stakater.com/expose: "true"
+          forecastle.stakater.com/icon: https://${HASS_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}/static/icons/favicon-192x192.png
+          forecastle.stakater.com/url: https://${HASS_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - ${HASS_SUBDOMAIN}.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 8123
+      codeserver:
+        kind: HTTPRoute
+        annotations:
+          forecastle.stakater.com/appName: Config Editor
+          forecastle.stakater.com/expose: "true"
+          forecastle.stakater.com/group: Management
+          forecastle.stakater.com/icon: https://raw.githubusercontent.com/coder/code-server/main/src/browser/media/pwa-icon-512.png
+          forecastle.stakater.com/url: https://configs.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - configs.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - filters:
+          - type: ExtensionRef
+            extensionRef:
+              group: traefik.io
+              kind: Middleware
+              name: home-assistant-codeserver-lan
+          backendRefs:
+          - identifier: codeserver
+            port: 12321

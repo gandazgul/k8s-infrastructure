@@ -30,27 +30,26 @@ patches:
       namespace: default
     options:
       allowNameChange: true
-  - path: patches/ingress.yaml
+  - path: patches/httproute.yaml
     target:
-      group: networking.k8s.io
+      group: gateway.networking.k8s.io
       version: v1
-      kind: Ingress
-      name: ingress
+      kind: HTTPRoute
+      name: httproute
       namespace: default
     options:
       allowNameChange: true
   - patch: |-
-      - op: replace
-        path: /spec/rules/0/http/paths/0/backend/service/name
-        value: tow
-      - op: replace
-        path: /spec/rules/0/host
-        value: todo.${CLUSTER_DOMAIN_NAME}
-      - op: replace
-        path: /spec/tls/0/hosts/0
+      - op: add
+        path: /spec/rules/0/backendRefs/0
+        value:
+          name: tow
+          port: 8080
+      - op: add
+        path: /spec/hostnames/0
         value: todo.${CLUSTER_DOMAIN_NAME}
     target:
-      group: networking.k8s.io
+      group: gateway.networking.k8s.io
       version: v1
-      kind: Ingress
+      kind: HTTPRoute
       name: tow
