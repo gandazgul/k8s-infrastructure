@@ -1,6 +1,7 @@
 # K8s Infrastructure Config
 
-This is a collection of scripts to deploy kubernetes v1.34.x on Fedora. Tested on Fedora 39.
+This is a collection of scripts to deploy Kubernetes on Fedora. Tested on Fedora 45.
+`KUBERNETES_MINOR` in [install-k8s/configNode.sh](install-k8s/configNode.sh) sets the Kubernetes and CRI-O version.
 
 It's also a collection of [flux v2](https://toolkit.fluxcd.io/) objects to deploy all the supported applications.
 

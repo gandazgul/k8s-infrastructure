@@ -7,7 +7,7 @@ resources:
 
 labels:
   - pairs:
-      app.kubernetes.io/name: gotify
+      app.kubernetes.io/name: ytzero
     includeSelectors: true
 
 patches:
@@ -20,15 +20,6 @@ patches:
       namespace: default
     options:
       allowNameChange: true
-  - path: patches/service.yaml
-    target:
-      group: ""
-      version: v1
-      kind: Service
-      name: service
-      namespace: default
-    options:
-      allowNameChange: true
   - path: patches/ingress.yaml
     target:
       group: networking.k8s.io
@@ -38,18 +29,27 @@ patches:
       namespace: default
     options:
       allowNameChange: true
+  - path: patches/service.yaml
+    target:
+      group: ""
+      version: v1
+      kind: Service
+      name: service
+      namespace: default
+    options:
+      allowNameChange: true
   - patch: |-
       - op: replace
         path: /spec/rules/0/http/paths/0/backend/service/name
-        value: gotify
+        value: ytzero
       - op: replace
         path: /spec/rules/0/host
-        value: notify.${CLUSTER_DOMAIN_NAME}
+        value: youtube.${CLUSTER_DOMAIN_NAME}
       - op: replace
         path: /spec/tls/0/hosts/0
-        value: notify.${CLUSTER_DOMAIN_NAME}
+        value: youtube.${CLUSTER_DOMAIN_NAME}
     target:
       group: networking.k8s.io
       version: v1
       kind: Ingress
-      name: gotify
+      name: ytzero

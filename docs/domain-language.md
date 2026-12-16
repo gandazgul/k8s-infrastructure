@@ -82,7 +82,7 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
       `infrastructure/kube-system/repos/`
     - Use `${VAR}` substitution via Flux `postBuild.substituteFrom` (from Sealed Secrets)
 
-2. **Generic Kustomize overlay pattern** — For custom or non-Helm apps (Goaly, Gotify, Jellyfin, Mealie, etc.):
+2. **Generic Kustomize overlay pattern** — For custom or non-Helm apps (Goaly, Mealie, Tow, etc.):
     - Base template at `apps/generic/base/` (Deployment + Service + Ingress)
     - Per-app overlay at `apps/generic/overlays/<app>/` with patches in
       `patches/`
@@ -168,8 +168,7 @@ business server. Storage uses local host-path PVs mapped to three HDD mount poin
 
 ### Multi-Cluster Support
 
-- Three cluster configs: `gandazgul` (primary), `rafag` (family), `renepor`
-  (family)
+- Two cluster configs: `gandazgul` (primary), `rafag` (family)
 - Each has its own `secrets.env`, `SealedSecret`, and
   `ClusterKustomization.yaml` with per-cluster substitutions (PHOTOS_PATH, PHOTOS_UID/GID, BITWARDEN_SUBDOMAIN, etc.)
 - Shared infrastructure in `infrastructure/` is cluster-agnostic

@@ -1,0 +1,11 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ytzero
+  annotations:
+    forecastle.stakater.com/appName: "YT Zero"
+    forecastle.stakater.com/group: "Media"
+    forecastle.stakater.com/expose: "true"
+    # yamllint disable-line rule:line-length
+    forecastle.stakater.com/icon: "https://raw.githubusercontent.com/Pelski/ytzero/main/docs/assets/ytzero-logo.svg"

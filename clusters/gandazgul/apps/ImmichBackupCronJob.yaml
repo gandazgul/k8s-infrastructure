@@ -18,15 +18,15 @@ spec:
       CRONJOB_NAME: immich-backup
       NAMESPACE: default
       SCHEDULE: "0 2 * * *"
-      IMAGE: docker.io/gandazgul/postgres-backup:latest
+      IMAGE: harbor.dumbhome.uk/dockerproxy/gandazgul/postgres-backup:latest
   patches:
     - patch: |
         - op: add
           path: /spec/jobTemplate/spec/template/spec/volumes/-
           value:
-            name: yasr-volume
+            name: main-volume
             persistentVolumeClaim:
-              claimName: yasr-volume
+              claimName: main-volume
       target:
         kind: CronJob
     - patch: |
@@ -57,16 +57,18 @@ spec:
               value: /backups
             - name: BACKUP_NAME
               value: immich
+            # Retain one current dump here. rdiff-backup keeps history under
+            # /media/backup after mirroring /media/main.
             - name: RETENTION_DAYS
-              value: "30"
+              value: "0"
       target:
         kind: CronJob
     - patch: |
         - op: add
           path: /spec/jobTemplate/spec/template/spec/containers/0/volumeMounts/-
           value:
-            name: yasr-volume
+            name: main-volume
             mountPath: /backups
-            subPath: configs/immich/database-backups
+            subPath: gandazgul/db-backups/immich
       target:
         kind: CronJob
