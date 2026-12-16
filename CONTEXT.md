@@ -4,8 +4,11 @@ A GitOps repository for a home-lab Kubernetes cluster on Fedora server managed
 with [Flux v2](https://toolkit.fluxcd.io/). The cluster is a single-node
 control-plane+worker running on a small business server. Storage uses local
 host-path PVs mapped to three HDD mount points (`/media/main`, `/media/backup`,
-`/media/yasr`). The domain `dumbhome.uk` routes to the cluster via Cloudflare
-DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
+`/media/yasr`). The domain `dumbhome.uk` uses Cloudflare DNS and cert-manager
+(Let's Encrypt with Cloudflare DNS-01). The final edge uses Traefik on ports
+80 and 443 with Gateway API, without an Ingress provider or nginx edge.
+See the [operations guide](docs/traefik-operations.md#s4-remove-the-standby-on-gandazgul)
+for the release checks.
 
 **Node version (build scripts):** v24 (.nvmrc)
 
@@ -20,7 +23,7 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
 | **backup-volume**        | The 4Ti HDD at `/media/backup` used as rdiff-backup destination for incremental backups                                       |                  |
 | **Flux Kustomization**   | A `kustomize.toolkit.fluxcd.io/v1.Kustomization` that tells Flux which directory to sync and apply                            | Kustomization    |
 | **HelmRelease**          | A `helm.toolkit.fluxcd.io/v2.HelmRelease` wrapping a Helm chart installation via Flux                                         |                  |
-| **Generic overlay**      | The `apps/generic/base/` + `apps/generic/overlays/<app>/patches/` Kustomize pattern for custom (non-Helm) apps                |                  |
+| **Generic overlay**      | The `apps/generic/base/` + `apps/generic/overlays/<app>/` Kustomize pattern. A web overlay supplies a Deployment, a Service, and an HTTPRoute. A non-web overlay can remove the route. |                  |
 | **Sealed Secret**        | A `SealedSecret` resource encrypted by kubeseal; the cluster's SealedSecretsController decrypts it to a plain Secret          |                  |
 | **Reflector**            | The emberstack/reflector add-on that auto-mirrors Secrets across namespaces via annotations                                   |                  |
 | **Cluster config**       | A per-user directory under `clusters/<username>/` containing `ClusterKustomization.yaml`, `secrets.env`, and `sealed-secret/` |                  |
@@ -29,7 +32,10 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
 | **Torrent inbox**        | YASR-backed drop folder at `/media/yasr/configs/book-ingest/inbox` mounted into `book-ingest` as `/inbox`                     |                  |
 | **_needs-review**        | Audiobookshelf review folder at `/media/main/public/Books/_needs-review` for imports whose author/book layout is uncertain   |                  |
 | **CNPG**                 | CloudNative PostgreSQL operator — manages PostgreSQL clusters via `postgresql.cnpg.io/v1.Cluster` resources                   |                  |
-| **Forecastle**           | Service discovery dashboard (stakater/Forecastle) that lists apps via ingress annotations                                     |                  |
+| **Traefik**              | The edge controller and proxy that serves the Gateway and its attached HTTPRoutes. | Gateway (resource) |
+| **Gateway**              | The Gateway API resource that owns HTTPS/TLS configuration. `kube-system/traefik` uses `internal-ingress-cert` on `websecure`. | Traefik (controller) |
+| **HTTPRoute**            | The Gateway API resource that matches app hosts and paths and routes requests to a Service. App routes attach to the Gateway's `websecure` listener. | Ingress, IngressRoute |
+| **Forecastle**           | Dashboard that lists apps from HTTPRoute annotations and explicit entries such as Plex. |                  |
 | **ACME**                 | Let's Encrypt certificate issuance; this cluster uses DNS-01 via Cloudflare API                                               |                  |
 
 ## Key Files
@@ -39,11 +45,11 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
 | File                                        | Purpose                                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `clusters/<user>/ClusterKustomization.yaml` | Root Flux Kustomization per cluster; pulls everything else via `path:`                                              |
-| `infrastructure/kube-system/`               | Bulk of core infra Flux Kustomization manifests (Storage, Monitoring, IngressNginx, CertManagerKustomization, etc.) |
+| `infrastructure/kube-system/`               | Bulk of core infra Flux Kustomization manifests (Storage, Monitoring, Traefik, CertManagerKustomization, etc.) |
 | `infrastructure/setup/install-flux.sh`      | Bootstraps a new cluster: installs Flux, Sealed Secrets, GitRepo source, and runs configure-cluster                 |
 | `infrastructure/setup/configure-cluster.sh` | Encrypts secrets.env → SealedSecret and generates per-app value secrets                                             |
 | `containers/container-build.js`             | Orchestrates podman multi-arch builds for all custom containers                                                     |
-| `apps/generic/base/`                        | Reusable base Deployment + Service + Ingress for custom apps                                                        |
+| `apps/generic/base/`                        | Reusable Deployment, Service, and HTTPRoute for custom apps                                                        |
 
 ### Config Files
 
@@ -78,7 +84,8 @@ DNS and NGINX Ingress with cert-manager (Let's Encrypt + Cloudflare DNS-01).
 
 2. **Generic Kustomize overlay pattern** — For custom or non-Helm apps (Goaly,
    Mealie, Tow, etc.):
-   - Base template at `apps/generic/base/` (Deployment + Service + Ingress)
+   - Base template at `apps/generic/base/` (Deployment, Service, and HTTPRoute).
+     Web overlays configure their HTTPRoute; non-web overlays can remove it.
    - Per-app overlay at `apps/generic/overlays/<app>/` with patches in
      `patches/`
    - Patches use `allowNameChange: true` to rename the resources from

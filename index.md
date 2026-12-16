@@ -114,11 +114,18 @@ All URLs are the service's url as a subdomain of the CLUSTER_DOMAIN_NAME secret
 defaults they can be customized per release by copying the original file and
 changing the values to suit your needs.
 
+Traefik serves HTTP and HTTPS on ports 80 and 443. The Gateway terminates
+TLS on `websecure`, and app HTTPRoutes attach to that listener. On the
+gandazgul LAN, open the [Traefik dashboard](https://ingress.dumbhome.uk/dashboard/).
+The root path of that host is not routed. See the
+[operations guide](docs/traefik-operations.md#s4-remove-the-standby-on-gandazgul)
+for deployment and verification.
+
 | Service Name                                                    | URL                                    | Port               | Docs                                                   |
 | :-------------------------------------------------------------- | :------------------------------------- | :----------------- | ------------------------------------------------------ |
 | Cert Manager                                                    | -                                      | -                  | [README](https://github.com/jetstack/cert-manager)     |
 | Cronjobs (rdiff-backup)                                         | -                                      | -                  | [Docs](https://www.nongnu.org/rdiff-backup/docs.html)  |
-| NGINX Ingress                                                   | -                                      | 80, 443            | [README](https://kubernetes.github.io/ingress-nginx/)  |
+| Traefik Gateway API edge                                        | ingress (LAN dashboard only)           | 80, 443            | [Operations guide](docs/traefik-operations.md)       |
 | K8s Dashboard                                                   | dashboard                              | -                  | [README](https://github.com/kubernetes/dashboard)      |
 | Plex                                                            | plex                                   | -                  | [README](https://github.com/munnerz/kube-plex)         |
 | Torrents (Transmission, OpenVPN, Prowlarr,<br />Radarr, Sonarr) | transmission,<br />movies, tv, seedbox | -                  | -                                                      |

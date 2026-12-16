@@ -1,9 +1,10 @@
 # Traefik edge operations
 
-Scope: gandazgul only. Keep rafag on its existing branch during this migration.
-Use the [host checklist](traefik-host-checklist.md) for live checks. Do not run
-`install-flux.sh` or regenerate sealed secrets on the existing cluster for this
-change.
+Stages S0–S3 and S4 staging apply to gandazgul. Keep rafag on its existing
+revision until the [final-tree handoff](#rafag-final-tree-handoff). Use the
+[host checklist](traefik-host-checklist.md) for live checks. Do not run
+`install-flux.sh` or regenerate sealed secrets on either existing cluster for
+this change.
 
 ## S0 evidence — 2026-12-12, LAN
 
@@ -1289,31 +1290,194 @@ host, redirect, and certificate checks and all 34 Forecastle name/URL pairs
 matched again. Traefik stayed on `80`/`443` and nginx stayed on `18080`/`18443`.
 Only the gandazgul staging ref moved; nothing was deployed to rafag.
 
-### Rafag final-tree handoff
+## S4: remove the standby on gandazgul
 
-Start the final merge review against `origin/stable/rafag` at `e13612a0` or
-rebuild the before contract if it moved. The offline candidate uses the
-integration route and edge manifests and keeps rafag's own app settings,
-sealed secrets, backup jobs, and `franken-vault-volume` owner. When merging:
+### S3 gate before publication
 
-1. Keep rafag's substitutions, app list, and branch-only overrides that do
-   not refer to retired chart keys. Preserve the Home Assistant ZBT-2
-   mapping, Radarr's writable `franken-vault-volume:public/films`, and
-   Tdarr's `TDARR_MEDIA_CLAIM` override.
-2. Remove the old Resilio nginx `custom-http-errors` patch. Replace the old
-   Plex `persistence.films.subPath` patch with the effective writable films
-   mount already in `plex-app-template-values`. Keep the legacy values
-   inputs and generated Secrets for recovery.
-3. Resolve the branch conflicts in the rafag root and SealedSecret, Traefik,
-   nginx, the Flux install script, the node bootstrap files, and the
-   rafag SSH note during Child 4's final merge. Preserve rafag's local
-   configuration. The offline app check does not authorize an edge or
-   bootstrap change on rafag.
-4. Capture the running image digests, claim ownership, device and port
-   inventory, and the currently working SFTP endpoint. Pin moving image
-   tags to the running images before starting the cutover. Then run the
-   [rafag live checks](traefik-host-checklist.md#rafag-final-tree-live-checks)
-   once against the final tree, not intermediate app batches.
+Use `kubectl --context home`. Confirm the root path is `./clusters/gandazgul/`
+and that `kube-system/k8s-infrastructure` watches the reviewed staging
+branch, not the local worktree or the Epic branch. Record the full last-good
+SHA. The live source artifact, remote branch tip and applied revisions of
+`gateway-api-crds`, `kube-system`, `gandazgul` and `default/flower-shop` must
+agree. Check current Ready conditions and that `kube-system` has pruning
+enabled. If a revision moved, review it and repeat the gate.
+
+Repeat the [S3 inventory and primary-port checks](traefik-host-checklist.md#s3-gandazgul-batch-checks):
+zero Ingresses, 35 app routes and one dashboard route on a programmed
+`websecure`, current route conditions, ready backends, working hosts, and
+34 Forecastle name/URL pairs. Traefik must own 80/443 and standby nginx must
+own 18080/18443. Stop if a check fails or cannot run. Do not delete live
+objects to make the inventory match.
+
+### Publish and verify S4
+
+1. Review the diff from the verified S3 tip. Follow the build procedure in
+   [Verify a batch](#verify-a-batch). Require no Ingress provider or
+   IngressClass in the Traefik 43.2.0 render and no port, redirect, timeout,
+   TLS or dashboard changes. The alternate monitoring installer is gone;
+   the active owners and backends are unchanged. Neither app list selects
+   Zigbee2MQTT. A separate selection of `apps/Zigbee2mqtt.yaml` must render
+   exactly one `websecure` HTTPRoute to `zigbee2mqtt:8080` and no Ingress.
+   Do not install it to verify the render.
+2. Publish the reviewed SHA as a fast-forward to the confirmed gandazgul
+   staging branch only. If the Epic and staging histories diverge, merge the
+   reviewed S4 tree on top of the verified staging tip and check the merged
+   tree before publication. Do not force-push. Reconcile the Git source, then
+   `gateway-api-crds`, `kube-system`, `gandazgul` and `default/flower-shop`
+   with `--context home`.
+   Use the [batch reconciliation commands](#revert-one-batch). Verify the
+   source artifact and owners match the new SHA. Check current Ready
+   conditions, then wait for `deployment/traefik` to finish rolling out.
+3. Let Flux prune the old HelmRelease and HelmRepository. Check that the
+   nginx Deployment, Service, class and admission webhook are gone, along
+   with the custom error backend. Confirm no Ingress or IngressClass remains
+   and no Service or NodePort binds 18080/18443 on the edge. Check that the
+   ready Traefik endpoints still serve 80/443 and that the running arguments
+   enable Gateway and CRD providers, not either Ingress provider.
+4. Run the [S4 live checklist](traefik-host-checklist.md#s4-live-checks).
+   Record the exact applied revision and results. Historical S3 results and
+   offline renders do not count as an S4 pass. Keep `main` unchanged until
+   both clusters pass.
+
+### Recover the S3 standby
+
+If S4 fails after publication, stop promotion. Confirm the remote staging
+tip and Flux artifact are the failed revision. If they differ, identify the
+in-flight or intervening revision before changing the branch. On a clean
+checkout, prepare a reviewed inverse on the same branch. For a direct revert
+of a single S4 commit, `git diff --exit-code <reviewed-s3-sha> HEAD` must show
+that the inverse restores S3 exactly. If unrelated changes followed S4,
+retain them and review the inverse against the S3 edge configuration.
+
+Publish the inverse as a fast-forward, then reconcile and check the source
+and owners as above. Verify that Flux restored the standby chart source and
+release on 18080/18443 and the compatibility provider. Verify Traefik still
+owns 80/443, S3 still has zero Ingresses, and the S3 host, TLS and Forecastle
+checks pass. Record the recovery SHA and results. Do not use the S2 port
+swap, put nginx on primary ports, or uninstall stateful apps.
+
+### S4 pre-publication evidence — 2026-12-15 UTC
+
+- **Live S3 baseline:** `home` still watched
+  `worktree/migrate-ingress-nginx-to-traefik-gateway-api-tra-99718de3` at
+  `194a3b76e146b168f25747e348f43b642249137b`. The remote tip, live artifact,
+  and four applied revisions matched. Traefik and standby nginx retained
+  their S3 ports. There were zero Ingresses, 36 current HTTPRoutes with
+  ready app backends, and a programmed `websecure`. All 35 origin status,
+  TLS leaf and HTTP redirect probes and all 34 Forecastle name/URL pairs
+  matched. The LAN dashboard and API returned 200; the host root returned
+  404. This is a pre-publication check on S3.
+- **S4 candidate checks:** Both cluster app lists and all 27 generic overlays
+  built. Neither cluster selected Zigbee2MQTT. The opt-in selection rendered
+  one route and no Ingress; the chart's non-routing objects were unchanged.
+  Strict gandazgul builds passed for the cluster, edge, CRD, generic and
+  monitoring owners. The 12 non-secret Traefik chart objects passed server
+  dry-run. The active monitoring routes kept `alertmanager-main:9093`,
+  `grafana:3000`, and `prometheus-k8s:9090`. No S4 resources were applied by
+  these checks.
+
+For the exact applied gandazgul revision and direct results, see
+[gandazgul staging evidence](traefik-host-checklist.md#gandazgul-staging-evidence--2026-12-15-utc).
+Keep the application and owner results separate from that evidence.
+
+## Rafag final-tree handoff
+
+### Review the merge offline
+
+Build on a test branch from current `origin/stable/rafag`. Refresh the
+baseline and rebuild if that ref moves from the reviewed SHA. Merge the
+reviewed final Epic tree, not an intermediate route batch.
+
+1. Preserve rafag's source selection, root dependencies, substitutions,
+   app list, sealed configuration, backups and storage owners, including
+   `franken-vault-volume`. Keep its Home Assistant ZBT-2 mapping, writable
+   `franken-vault-volume:public/films` mounts and `TDARR_MEDIA_CLAIM`
+   override. Keep branch-only app settings and legacy values inputs for
+   recovery. Remove the old Resilio nginx patch and the old Plex
+   `persistence.films.subPath` patch; Plex uses `plex-app-template-values`.
+2. Keep one `kube-system/traefik` HelmRelease at the existing path and the
+   Epic chart source. Do not retain the compatibility class, nginx release,
+   or `traefik-default-backend`. Resolve the root, SealedSecret, setup,
+   source, node bootstrap and SSH-note differences without changing rafag's
+   host policy or substituting gandazgul's configuration.
+3. Build and render the resolved tree with representative, non-secret rafag
+   substitutions. Match each rafag-only live HTTP host to its replacement
+   route or an Epic-approved removal. Render the Flaresolverr chart version
+   Flux resolves: one route to `flaresolverr:8191` and no Ingress. Record
+   the merge baseline and the exact candidate SHA separately from any live
+   result.
+
+#### Offline merge evidence — 2026-12-15 UTC
+
+The local `test/rafag-traefik-s4` merge
+`87174ef25b4e875c83ff98dbb104314a20a30765` combines the reviewed
+`stable/rafag` baseline `e13612a0a8604ac77d324395ef04c3fd41418b43` and S4 edge
+commit `4fbe574`. The rendered source still selects `stable/rafag`.
+
+On that exact merge, 34 strict Flux builds and 25 Helm renders with
+representative inputs produced 35 unique HTTP hosts. They included one
+`kube-system/traefik` HelmRelease and no Ingress, IngressClass, nginx edge,
+error backend, or Zigbee2MQTT. Chart `2.6.0`, selected by Flaresolverr's
+`>=2.0.1` rule, rendered one route to `flaresolverr:8191`. The USB mapping,
+writable films, Tdarr media claim, and Plex, MQTT and SFTP Service ports
+remain. This is offline evidence, not a deployable candidate for the current
+branch. `stable/rafag` advanced to `6a99ba7d` after this test. Rafa must merge
+and render from the current tip, preserve the Tdarr overlay and Home
+Assistant `/media` mount added on his branch, and compare the exact revision
+that Flux applies against his live baseline. Do not publish the old test
+merge.
+
+### Before Rafa selects the final revision
+
+1. Verify rafag's context and save the current branch and applied SHA.
+   Record its live hosts and app responses, exact Forecastle name/URL pairs,
+   running image digests, claim identities and mounts, devices, and working
+   native endpoint and port pairs. Test them with the normal clients listed
+   in the [rafag checklist](traefik-host-checklist.md#rafag-final-tree-live-checks).
+2. For chart changes, verify a usable backup by testing a restore separately.
+   Check the original bound claims, compatibility with data written by the
+   new pod, and the single-writer rollout strategy. Pin any moving image
+   tags to the running digests before cutover. The gandazgul Batch 2 backup
+   exception does not apply. Review [chart recovery](#revert-a-chart-name-change)
+   before the cutover.
+3. Preserve the bootstrap-managed `GitRepository` named `k8s-infrastructure`
+   in `kube-system`. Commit `2bb53ace` removed its duplicate declaration from
+   the rafag root. Confirm the candidate does not restore that file and the
+   live source selects the intended branch. Prefer a fast-forward of
+   `stable/rafag` to the reviewed tree after Rafa approves publication. Check
+   the full remote SHA before selection. Do not run `change-branch.sh` to
+   select an intermediate or unpublished branch.
+4. Using the verified rafag context, apply the reviewed declarations
+   `infrastructure/setup/GatewayApi.yaml` and
+   `infrastructure/setup/KubeSystem.yaml` from the final checkout before
+   the source advances. The setup directory does not reconcile on merge.
+   Confirm `gateway-api-crds` uses the intended Git source and that
+   `kube-system` depends on it. If the old revision has no CRD bundle, the
+   new owner cannot become Ready until the source advances. Do not rerun
+   the bootstrap or overwrite sealed configuration.
+
+### Verify the applied tree and release
+
+1. Reconcile the Git source and `gateway-api-crds` first. Require all pinned
+   Gateway API CRDs to be Established and their owner Ready at the intended
+   revision. Reconcile `kube-system`, then `rafag` and the affected app
+   owners. Check the source branch and artifact again after the rafag root
+   applies. Wait for current Ready conditions, the Traefik rollout, and
+   ready route backends before running requests.
+2. Repeat the [S4 live checks](traefik-host-checklist.md#s4-live-checks) against
+   the rafag baseline and all [rafag app and native checks](traefik-host-checklist.md#rafag-final-tree-live-checks).
+   Check the running image digests and claims against the baseline. Record
+   the exact revision Rafa verifies and his direct and app check results.
+   Missing access, a missing owner check, or a failed check leaves the gate
+   open.
+3. Do not merge the Epic to `main` until the gandazgul S4 and rafag final-tree
+   live checks pass. After promotion, verify that remote `main` has the
+   approved revision. From a clean checkout on that exact `main`, confirm
+   `clusters/gandazgul/secrets.env` names the `home` context, then run
+   `./infrastructure/setup/change-branch.sh gandazgul`. Verify the live
+   source selects `main` and the affected owners are Ready on that exact
+   revision. Repeat the primary-edge checks. Do not point rafag to `main`
+   as part of this procedure.
 
 ### Revert a chart-name change
 
