@@ -145,7 +145,7 @@ Implement copy behavior with safety first:
 - `containers/book-ingest/*.test.js` or `containers/book-ingest/test/*.test.js` — focused unit tests for pure logic: path sanitization, supported/ignored extension classification, metadata confidence, destination planning, collision behavior, and state matching.
 - `clusters/gandazgul/apps/BookIngestCronJob.yaml` — Flux Kustomization that instantiates `infrastructure/cronjob/` with the `book-ingest` image, 10-minute schedule, YASR/main-volume mounts, environment variables, security context, resources, deadline/backoff policy, and optional image pull policy patch.
 - `clusters/gandazgul/apps/kustomization.yaml` — include `./BookIngestCronJob.yaml` in the `gandazgul` app resource list.
-- `CONTEXT.md` — document the new book ingestion component and its stable vocabulary: torrent inbox, copy-only import, `_needs-review`, YASR source path, and Audiobookshelf destination path.
+- [Domain language](../docs/domain-language.md) — book-ingest vocabulary: torrent inbox, copy-only import, `_needs-review`, YASR source path, and Audiobookshelf destination path.
 
 ## Reuse Opportunities
 
@@ -201,7 +201,7 @@ Existing functions, modules, or patterns to reuse:
   - `activeDeadlineSeconds` high enough for copying large books, e.g. 20 minutes, while preserving fast no-op behavior.
   - `backoffLimit: 1` and existing `concurrencyPolicy: Forbid` from the base.
 - [ ] Add `./BookIngestCronJob.yaml` to `clusters/gandazgul/apps/kustomization.yaml` near the other CronJob resources.
-- [ ] Update `CONTEXT.md` in the same change to describe `book-ingest` as a copy-only torrent-to-Audiobookshelf ingestion CronJob, including the YASR inbox/state/source paths, the `main-volume` `public/Books` destination, and `_needs-review` semantics.
+- [ ] Document `book-ingest` as a copy-only torrent-to-Audiobookshelf ingestion CronJob, including the YASR inbox, state, and source paths, the `main-volume` `public/Books` destination, and when to use `_needs-review`. See the [domain language](../docs/domain-language.md) for the current documentation.
 - [ ] Build the image with the existing build tool, push it, and update `BookIngestCronJob.yaml` to a concrete version tag if the workflow requires pinned image tags.
 
 ## Verification Plan
@@ -237,7 +237,7 @@ Existing functions, modules, or patterns to reuse:
   - Completed confident import: files are copied to `Author/Book`; source remains in Transmission books folder.
   - Completed uncertain import: files are copied to `_needs-review`; source remains in Transmission books folder.
   - Archive-only torrent: logs ignored archives; no extraction and no successful-file state entries.
-- Confirm `CONTEXT.md` describes the implemented behavior and does not claim archive extraction, torrent cleanup, or aggressive organization that v1 does not implement.
+- Confirm the [domain language](../docs/domain-language.md) describes what this version does and does not claim archive extraction, torrent cleanup, or more aggressive organization.
 
 ## Edge Cases & Considerations
 
