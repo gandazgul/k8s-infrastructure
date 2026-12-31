@@ -18,8 +18,15 @@ pause
 
 # Update secrets file
 secretFile="$REPO_ROOT/clusters/$CLUSTER_NAME/secrets.env"
-sed -i '' "s/\(CONTROL_PLANE_IP=*\).*/\1$CONTROL_PLANE_IP/" "$secretFile" || exit 1
-sed -i '' "s/\(CONTROL_PLANE_NAME=*\).*/\1$CONTROL_PLANE_NAME/" "$secretFile" || exit 1
+# A backup suffix works with both GNU sed (Linux) and BSD sed (macOS).
+if [[ -e "${secretFile}.bak" || -L "${secretFile}.bak" ]]; then
+  echo "Refusing to overwrite existing backup: ${secretFile}.bak" >&2
+  exit 1
+fi
+sed -i.bak \
+  -e "s/\(CONTROL_PLANE_IP=*\).*/\1$CONTROL_PLANE_IP/" \
+  -e "s/\(CONTROL_PLANE_NAME=*\).*/\1$CONTROL_PLANE_NAME/" "$secretFile" || exit 1
+rm -f "${secretFile}.bak"
 
 message "Installing Flux v2"
 
@@ -29,7 +36,7 @@ if ! flux check --pre; then
 fi
 
 # Pin the controllers. Without --version, flux installs the version of the local flux CLI.
-if ! flux install --version=v2.9.5 --components-extra=image-reflector-controller,image-automation-controller; then
+if ! flux install --version=v2.10.0 --components-extra=image-reflector-controller,image-automation-controller; then
   echo -e "Flux did not install correctly, aborting!"
   exit 1
 fi
