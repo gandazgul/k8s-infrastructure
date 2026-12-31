@@ -5,8 +5,7 @@ namespace: default
 
 images:
   - name: docker.io/qmcgaw/gluetun
-    # With the current DNS settings, v3.41.4 fails the VPN startup check.
-    newTag: 3.41.4-rc2
+    newTag: v3.41.4
 
 resources:
   - ../../base/

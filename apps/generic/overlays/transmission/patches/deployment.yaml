@@ -121,8 +121,8 @@ spec:
               value: "off"
             - name: SHADOWSOCKS
               value: "off"
-            - name: DOT
-              value: "off"
+            - name: DNS_SERVER
+              value: "on"
             - name: FIREWALL
               value: "off"
             - name: OPENVPN_IPV6
