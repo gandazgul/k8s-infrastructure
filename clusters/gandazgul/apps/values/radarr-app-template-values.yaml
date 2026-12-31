@@ -1,0 +1,13 @@
+---
+controllers:
+  main:
+    containers:
+      radarr:
+        image:
+          digest: sha256:751d7e70b06fc824806d70b652f08d7ff347cf06725b14460fb36cea03bafd78
+persistence:
+  movies:
+    existingClaim: main-volume
+    globalMounts:
+      - path: /movies
+        subPath: public/Movies

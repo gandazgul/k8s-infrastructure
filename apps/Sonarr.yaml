@@ -6,53 +6,112 @@ metadata:
   namespace: default
 spec:
   interval: 5m
-  chart:
-    spec:
-      # renovate: registryUrl=https://k8s-at-home.com/charts/
-      chart: sonarr
-      version: 16.0.1
-      sourceRef:
-        kind: HelmRepository
-        name: k8s-at-home
-        namespace: kube-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
   valuesFrom:
   - kind: Secret
-    name: sonarr-values
-    optional: false
+    name: sonarr-app-template-values
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: sonarr
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: sonarr
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    image:
-      repository: docker.io/linuxserver/sonarr
-      tag: amd64-latest
-      pullPolicy: Always
-    env:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: "${CLUSTER_TIME_ZONE}"
+    global:
+      nameOverride: sonarr
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+    controllers:
+      main:
+        strategy: Recreate
+        containers:
+          sonarr:
+            image:
+              repository: docker.io/linuxserver/sonarr
+              tag: amd64-latest
+              pullPolicy: Always
+            env:
+              PUID: '1000'
+              PGID: '1000'
+              TZ: ${CLUSTER_TIME_ZONE}
+            ports:
+            - containerPort: 8989
+              name: http
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                    - /usr/bin/env
+                    - bash
+                    - -c
+                    - curl --fail localhost:8989/api/v3/system/status?apiKey=`IFS=\> && while read -d \< E C; do if [[ $E = "ApiKey" ]]; then echo $C; fi; done < /config/config.xml`
+                  failureThreshold: 5
+                  initialDelaySeconds: 60
+                  periodSeconds: 10
+                  successThreshold: 1
+                  timeoutSeconds: 10
+              readiness:
+                enabled: true
+                type: TCP
+                port: 8989
+              startup:
+                enabled: true
+                type: TCP
+                port: 8989
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+    service:
+      main:
+        controller: main
+        ports:
+          http:
+            port: 8989
+            targetPort: http
     persistence:
       config:
-        enabled: true
-        type: pvc
         existingClaim: yasr-volume
-        subPath:
-        - path: configs/sonarr
-          mountPath: /config
-        - path: configs/transmission
-          mountPath: /data
-    ingress:
+        globalMounts:
+        - path: /config
+          subPath: configs/sonarr
+        - path: /data
+          subPath: configs/transmission
+    route:
       main:
-        enabled: true
-        hosts:
-        - host: tv.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-        tls:
-        - hosts:
-          - tv.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
+        kind: HTTPRoute
         annotations:
-          kubernetes.io/ingress.class: "nginx"
-          forecastle.stakater.com/appName: "TV"
-          forecastle.stakater.com/group: "Media"
-          forecastle.stakater.com/expose: "true"
-          forecastle.stakater.com/icon: "https://tv.${CLUSTER_DOMAIN_NAME}/Content/Images/logo.svg"
+          forecastle.stakater.com/appName: TV
+          forecastle.stakater.com/group: Media
+          forecastle.stakater.com/expose: 'true'
+          forecastle.stakater.com/icon: https://tv.${CLUSTER_DOMAIN_NAME}/Content/Images/logo.svg
+          forecastle.stakater.com/url: https://tv.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - tv.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 8989

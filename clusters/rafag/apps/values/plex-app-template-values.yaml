@@ -1,0 +1,20 @@
+---
+controllers:
+  main:
+    containers:
+      plex:
+        image:
+          tag: latest
+persistence:
+  data:
+    existingClaim: main-volume
+    globalMounts:
+    - path: /data
+      subPath: public
+    - path: /pictures
+      subPath: rafag/photos/kalidroid/Camera
+  films:
+    existingClaim: franken-vault-volume
+    globalMounts:
+    - path: /data/films
+      subPath: public/films

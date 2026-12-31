@@ -1,13 +1,4 @@
 ---
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: k8sonlab
-  namespace: kube-system
-spec:
-  interval: 1h0m0s
-  url: https://charts.ar80.eu/
----
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -15,49 +6,132 @@ metadata:
   namespace: default
 spec:
   interval: 5m
-  chart:
-    spec:
-      chart: zwave-js-ui
-      version: 0.3.9
-      sourceRef:
-        kind: HelmRepository
-        name: k8sonlab
-        namespace: kube-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: zwavejs-zwave-js-ui
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: zwavejs-zwave-js-ui
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    securityContext:
-      privileged: true
-    image:
-      tag: latest
-      pullPolicy: Always
-    env:
-      TZ: "${CLUSTER_TIME_ZONE}"
-    ingress:
-      enabled: true
-      className: nginx
-      hosts:
-      - host: zwave.${CLUSTER_DOMAIN_NAME}
-        paths:
-        - path: /
-          pathType: ImplementationSpecific
-      tls:
-      - hosts:
-        - zwave.${CLUSTER_DOMAIN_NAME}
-        secretName: internal-ingress-cert
-      annotations:
-        forecastle.stakater.com/appName: "ZWaveJS"
-        forecastle.stakater.com/group: "Management"
-        forecastle.stakater.com/expose: "true"
-        forecastle.stakater.com/icon: "https://zwave.${CLUSTER_DOMAIN_NAME}/logo.svg"
+    global:
+      nameOverride: zwave-js-ui
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+    serviceAccount:
+      main: {}
+    controllers:
+      main:
+        strategy: Recreate
+        revisionHistoryLimit: 10
+        serviceAccount:
+          identifier: main
+        containers:
+          zwave-js-ui:
+            image:
+              repository: zwavejs/zwave-js-ui
+              tag: latest@sha256:49015b3e43eb3a68c115a5042e38ffaed0a244920fa3bdcfbd477bb0d6086554
+              pullPolicy: Always
+            ports:
+            - name: http-ui
+              containerPort: 8091
+              protocol: TCP
+            - name: http-websocket
+              containerPort: 3000
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http-ui
+                  initialDelaySeconds: 15
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http-ui
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http-ui
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+            resources:
+              limits:
+                cpu: 300m
+                memory: 256Mi
+              requests:
+                cpu: 200m
+                memory: 192Mi
+            securityContext:
+              privileged: true
+    service:
+      main:
+        controller: main
+        ports:
+          http-ui:
+            port: 80
+            targetPort: 8091
+            primary: true
+          http-websocket:
+            port: 3000
+            targetPort: 3000
     persistence:
-      enabled: true
-      mountPath: /usr/src/app/store/
-      existingClaim: yasr-volume
-      subPath: configs/zwavejs
-    affinity:
-      nodeAffinity:
-        requiredDuringSchedulingIgnoredDuringExecution:
-          nodeSelectorTerms:
-          - matchExpressions:
-            - key: node-role.kubernetes.io/control-plane
-              operator: Exists
+      store:
+        existingClaim: yasr-volume
+        globalMounts:
+        - path: /usr/src/app/store/
+          subPath: configs/zwavejs
+    route:
+      main:
+        kind: HTTPRoute
+        annotations:
+          forecastle.stakater.com/appName: ZWaveJS
+          forecastle.stakater.com/expose: 'true'
+          forecastle.stakater.com/group: Management
+          forecastle.stakater.com/icon: https://zwave.${CLUSTER_DOMAIN_NAME}/logo.svg
+          forecastle.stakater.com/url: https://zwave.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - zwave.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 80

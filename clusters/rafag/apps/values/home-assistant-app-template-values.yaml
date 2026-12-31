@@ -1,0 +1,14 @@
+---
+persistence:
+  usb-zbt2:
+    type: hostPath
+    hostPath: /dev/serial/by-id/usb-Nabu_Casa_ZBT-2_DCB4D90C146C-if00
+    hostPathType: CharDevice
+    advancedMounts:
+      main:
+        home-assistant:
+        - path: /dev/ttyACM0
+service:
+  codeserver:
+    annotations:
+      traefik.io/service.nativelb: 'true'

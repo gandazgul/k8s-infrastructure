@@ -126,26 +126,25 @@ spec:
             - path: /external/photos
               subPath: rafag/photos
               readOnly: true
-      ingress:
+      route:
         main:
-          enabled: true
+          kind: HTTPRoute
           annotations:
-            kubernetes.io/ingress.class: nginx
             forecastle.stakater.com/appName: Immich
             forecastle.stakater.com/group: Media
             forecastle.stakater.com/expose: "true"
             forecastle.stakater.com/icon: https://immich.app/img/favicon.png
-            nginx.ingress.kubernetes.io/proxy-body-size: "0"
-          hosts:
-            - host: immich.${CLUSTER_DOMAIN_NAME}
-              paths:
-                - path: /
-                  service:
-                    identifier: main
-          tls:
-            - secretName: internal-ingress-cert
-              hosts:
-                - immich.${CLUSTER_DOMAIN_NAME}
+            forecastle.stakater.com/url: https://immich.${CLUSTER_DOMAIN_NAME}/
+          hostnames:
+            - immich.${CLUSTER_DOMAIN_NAME}
+          parentRefs:
+            - name: traefik
+              namespace: kube-system
+              sectionName: websecure
+          rules:
+            - backendRefs:
+                - identifier: main
+                  port: 2283
     machine-learning:
       controllers:
         main:

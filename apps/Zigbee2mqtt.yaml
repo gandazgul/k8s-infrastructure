@@ -35,19 +35,7 @@ spec:
       TZ: "${CLUSTER_TIME_ZONE}"
     ingress:
       main:
-        enabled: true
-        hosts:
-        - host: zigbee.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-        tls:
-        - hosts:
-          - zigbee.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
-        annotations:
-          kubernetes.io/ingress.class: "nginx"
-          forecastle.stakater.com/expose: "true"
-          forecastle.stakater.com/icon: ""
+        enabled: false
     persistence:
       usb:
         enabled: true
@@ -65,3 +53,28 @@ spec:
           - matchExpressions:
             - key: node-role.kubernetes.io/control-plane
               operator: Exists
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: zigbee2mqtt
+  namespace: default
+  annotations:
+    forecastle.stakater.com/expose: "true"
+    forecastle.stakater.com/icon: ""
+    forecastle.stakater.com/url: https://zigbee.${CLUSTER_DOMAIN_NAME}/
+spec:
+  parentRefs:
+  - name: traefik
+    namespace: kube-system
+    sectionName: websecure
+  hostnames:
+  - zigbee.${CLUSTER_DOMAIN_NAME}
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: zigbee2mqtt
+      port: 8080

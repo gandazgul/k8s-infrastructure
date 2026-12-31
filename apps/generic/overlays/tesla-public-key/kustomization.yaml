@@ -21,12 +21,12 @@ patches:
       namespace: default
     options:
       allowNameChange: true
-  - path: patches/ingress.yaml
+  - path: patches/httproute.yaml
     target:
-      group: networking.k8s.io
+      group: gateway.networking.k8s.io
       version: v1
-      kind: Ingress
-      name: ingress
+      kind: HTTPRoute
+      name: httproute
       namespace: default
     options:
       allowNameChange: true
@@ -54,23 +54,22 @@ patches:
       kind: Deployment
       name: tesla-public-key
   - patch: |-
-      - op: replace
-        path: /spec/rules/0/host
+      - op: add
+        path: /spec/rules/0/backendRefs/0
+        value:
+          name: tesla-public-key
+          port: 80
+      - op: add
+        path: /spec/hostnames/0
         value: tesla.${CLUSTER_DOMAIN_NAME}
       - op: replace
-        path: /spec/rules/0/http/paths/0/path
+        path: /spec/rules/0/matches/0/path/type
+        value: Exact
+      - op: replace
+        path: /spec/rules/0/matches/0/path/value
         value: /.well-known/appspecific/com.tesla.3p.public-key.pem
-      - op: replace
-        path: /spec/rules/0/http/paths/0/pathType
-        value: ImplementationSpecific
-      - op: replace
-        path: /spec/rules/0/http/paths/0/backend/service/name
-        value: tesla-public-key
-      - op: replace
-        path: /spec/tls/0/hosts/0
-        value: tesla.${CLUSTER_DOMAIN_NAME}
     target:
-      group: networking.k8s.io
+      group: gateway.networking.k8s.io
       version: v1
-      kind: Ingress
+      kind: HTTPRoute
       name: tesla-public-key

@@ -6,76 +6,97 @@ metadata:
   namespace: default
 spec:
   interval: 5m
-  chart:
-    spec:
-      # renovate: registryUrl=https://k8s-at-home.com/charts/
-      chart: plex
-      version: 6.2.1
-      sourceRef:
-        kind: HelmRepository
-        name: k8s-at-home
-        namespace: kube-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
   valuesFrom:
   - kind: Secret
-    name: plex-values
-    optional: false
-  # All values at https://github.com/k8s-at-home/charts/blob/main/charts/plex/values.yaml
+    name: plex-app-template-values
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: plex
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: plex
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    image:
-      repository: plexinc/pms-docker
-      tag: 1.43.5.11029-6bf8af3f0
-      pullPolicy: Always
+    global:
+      nameOverride: plex
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+      securityContext:
+        # Keep the node's video and render group IDs for hardware acceleration.
+        supplementalGroups:
+        - 39
+        - 998
+    controllers:
+      main:
+        strategy: Recreate
+        revisionHistoryLimit: 3
+        containers:
+          plex:
+            image:
+              repository: plexinc/pms-docker
+              pullPolicy: Always
+            env:
+              TZ: ${CLUSTER_TIME_ZONE}
+              ADVERTISE_IP: http://${DYN_DNS_NAME}:32400/,http://${CONTROL_PLANE_IP}:32400/
+            resources:
+              limits:
+                memory: 4900Mi
+              requests:
+                cpu: 35m
+                memory: 1500Mi
+            ports:
+            - name: http
+              containerPort: 32400
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                type: TCP
+                port: 32400
+              readiness:
+                enabled: true
+                type: TCP
+                port: 32400
+              startup:
+                enabled: true
+                type: TCP
+                port: 32400
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
     service:
       main:
-        primary: true
+        controller: main
         type: NodePort
         ports:
           http:
-            nodePort: 32400
             port: 32400
-    env:
-      TZ: "${CLUSTER_TIME_ZONE}"
-      ADVERTISE_IP: "http://${DYN_DNS_NAME}:32400/,http://${CONTROL_PLANE_IP}:32400/"
-    probes:
-      liveness:
-        enabled: true
-      readiness:
-        enabled: true
-      startup:
-        enabled: true
+            targetPort: http
+            nodePort: 32400
     persistence:
       config:
-        enabled: true
-        type: pvc
         existingClaim: yasr-volume
-        subPath: configs/plex
-## Data is in the individual plex-values for each cluster
-#      data:
-#        enabled: true
-#        type: pvc
-#        existingClaim: main-volume
-#        subPath:
-#          - path: public
-#            mountPath: /data
+        globalMounts:
+        - path: /config
+          subPath: configs/plex
       transcode:
-        enabled: true
-        type: pvc
+        # Keep this claim in the same Helm release so the upgrade does not prune it.
+        forceRename: plex-transcode
         size: ${PLEX_TRANSCODE_SIZE:=60Gi}
         accessMode: ReadWriteOnce
-    resources:
-      limits:
-        memory: 4900Mi
-      requests:
-        cpu: 35m
-        memory: 1500Mi
-    podSecurityContext:
-      # Hardware acceleration using an Intel iGPU w/ QuickSync
-      # These IDs below should be matched to your `video` and `render` group on the host
-      # To obtain those IDs run the following grep statement on the host:
-      # $ cat /etc/group | grep "video\|render"
-      # video:x:44:
-      # render:x:109:
-      supplementalGroups:
-       - 39
-       - 998

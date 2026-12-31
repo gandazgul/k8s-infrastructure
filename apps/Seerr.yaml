@@ -41,23 +41,21 @@ spec:
       persistence:
         existingClaim: yasr-volume
         subPath: configs/overseerr
-    ingress:
-      enabled: true
-      ingressClassName: nginx
-      hosts:
-        - host: media.${CLUSTER_DOMAIN_NAME}
-          paths:
-            - path: /
-              pathType: Prefix
-      tls:
-        - hosts:
-            - media.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
-      annotations:
-        forecastle.stakater.com/appName: "Seerr"
-        forecastle.stakater.com/group: "Media"
-        forecastle.stakater.com/expose: "true"
-        forecastle.stakater.com/icon: "https://media.${CLUSTER_DOMAIN_NAME}/apple-touch-icon.png"
+    route:
+      main:
+        enabled: true
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        hostnames:
+        - media.${CLUSTER_DOMAIN_NAME}
+        annotations:
+          forecastle.stakater.com/appName: "Seerr"
+          forecastle.stakater.com/group: "Media"
+          forecastle.stakater.com/expose: "true"
+          forecastle.stakater.com/icon: "https://media.${CLUSTER_DOMAIN_NAME}/apple-touch-icon.png"
+          forecastle.stakater.com/url: "https://media.${CLUSTER_DOMAIN_NAME}/"
     probes:
       startupProbe:
         httpGet:

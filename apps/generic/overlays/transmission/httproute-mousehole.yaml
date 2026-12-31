@@ -1,0 +1,24 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mousehole
+  annotations:
+    forecastle.stakater.com/appName: "Mousehole"
+    forecastle.stakater.com/group: "Media"
+    forecastle.stakater.com/expose: "true"
+    forecastle.stakater.com/url: "https://mousehole.${CLUSTER_DOMAIN_NAME}/"
+spec:
+  parentRefs:
+  - name: traefik
+    namespace: kube-system
+    sectionName: websecure
+  hostnames:
+  - mousehole.${CLUSTER_DOMAIN_NAME}
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: transmission
+      port: 5010

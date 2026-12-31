@@ -18,7 +18,7 @@ spec:
   chart:
     spec:
       chart: forecastle
-      version: "2.1.1"
+      version: "2.1.4"
       sourceRef:
         kind: HelmRepository
         name: stakater-charts
@@ -43,16 +43,11 @@ spec:
             icon: https://www.plex.tv/wp-content/themes/plex/assets/img/plex-logo.svg
             url: https://app.plex.tv/desktop/
             group: Media
-      ingress:
+      httpRoute:
         enabled: true
-        annotations:
-          kubernetes.io/ingress.class: "nginx"
-        hosts:
-        - host: home.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-            pathType: ImplementationSpecific
-        tls:
-        - hosts:
-          - home.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        hostnames:
+        - home.${CLUSTER_DOMAIN_NAME}

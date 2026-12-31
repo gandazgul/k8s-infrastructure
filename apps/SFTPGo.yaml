@@ -6,109 +6,164 @@ metadata:
   namespace: default
 spec:
   interval: 5m
-  chart:
-    spec:
-      chart: sftpgo
-      version: 0.12.0
-      sourceRef:
-        kind: HelmRepository
-        name: skm
-        namespace: kube-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: sftpgo
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: sftpgo
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    env:
-      TZ: "${CLUSTER_TIME_ZONE}"
-    sftpd:
-      enabled: true
-    webdavd:
-      enabled: true
-    httpd:
-      enabled: true
-    config:
-      data_provider:
-        driver: 'sqlite'
-        name: '/config/db.sqlite'
-        prefer_database_credentials: true
-    volumes:
-    - name: main-volume
-      persistentVolumeClaim:
-        claimName: main-volume
-    - name: yasr-volume
-      persistentVolumeClaim:
-        claimName: yasr-volume
-    volumeMounts:
-    - name: main-volume
-      mountPath: /data
-    - name: yasr-volume
-      subPath: configs/sftpgo
-      mountPath: /config
-    - name: yasr-volume
-      mountPath: /yasr
-    ui:
-      ingress:
-        enabled: true
+    global:
+      nameOverride: sftpgo
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+    serviceAccount:
+      main: {}
+    controllers:
+      main:
+        # Stop the old pod before starting a new writer on the same SQLite database.
+        strategy: Recreate
+        revisionHistoryLimit: 10
+        serviceAccount:
+          identifier: main
+        containers:
+          sftpgo:
+            image:
+              repository: ghcr.io/drakkan/sftpgo
+              tag: v2.2.2
+              pullPolicy: IfNotPresent
+            args:
+            - sftpgo
+            - serve
+            env:
+              SFTPGO_SFTPD__BINDINGS__0__PORT: '2022'
+              SFTPGO_SFTPD__BINDINGS__0__ADDRESS: 0.0.0.0
+              SFTPGO_WEBDAVD__BINDINGS__0__PORT: '8081'
+              SFTPGO_WEBDAVD__BINDINGS__0__ADDRESS: 0.0.0.0
+              SFTPGO_HTTPD__BINDINGS__0__PORT: '8080'
+              SFTPGO_HTTPD__BINDINGS__0__ADDRESS: 0.0.0.0
+              SFTPGO_TELEMETRY__BIND_PORT: '10000'
+              SFTPGO_TELEMETRY__BIND_ADDRESS: 0.0.0.0
+              TZ: ${CLUSTER_TIME_ZONE}
+            ports:
+            - name: sftp
+              containerPort: 2022
+              protocol: TCP
+            - name: webdav
+              containerPort: 8081
+              protocol: TCP
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: telemetry
+              containerPort: 10000
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: telemetry
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: telemetry
+    service:
+      main:
+        controller: main
+        ports:
+          sftp:
+            port: 22
+            targetPort: sftp
+            appProtocol: sftp-ssh
+          webdav:
+            port: 81
+            targetPort: webdav
+            appProtocol: webdav
+          http:
+            port: 80
+            targetPort: http
+            appProtocol: http
+          telemetry:
+            port: 10000
+            targetPort: telemetry
+            appProtocol: http
+    configMaps:
+      config:
+        forceRename: sftpgo
+        includeInChecksum: false
+        data:
+          sftpgo.json: |-
+            {"data_provider":{"driver":"sqlite","name":"/config/db.sqlite","prefer_database_credentials":true}}
+    persistence:
+      config:
+        type: configMap
+        identifier: config
+        globalMounts:
+        - path: /etc/sftpgo
+          readOnly: true
+      main-volume:
+        existingClaim: main-volume
+        globalMounts:
+        - path: /data
+      yasr-volume:
+        existingClaim: yasr-volume
+        globalMounts:
+        - path: /config
+          subPath: configs/sftpgo
+        - path: /yasr
+    route:
+      main:
+        kind: HTTPRoute
+        forceRename: sftpgo-ui
         annotations:
-          forecastle.stakater.com/appName: "SFTPGo"
-          forecastle.stakater.com/group: "File Sharing"
-          forecastle.stakater.com/expose: "true"
-          forecastle.stakater.com/icon: "https://raw.githubusercontent.com/drakkan/sftpgo/main/img/logo.png"
-        className: nginx
-        hosts:
-        - host: sftpgo.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-            pathType: ImplementationSpecific
-        tls:
-        - hosts:
-          - sftpgo.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: sftpgo-webdav
-  namespace: default
-  labels:
-    app.kubernetes.io/name: sftpgo-webdav
-spec:
-  ingressClassName: nginx
-  tls:
-  - hosts:
-    - webdav.${CLUSTER_DOMAIN_NAME}
-    secretName: internal-ingress-cert
-  rules:
-  - host: webdav.${CLUSTER_DOMAIN_NAME}
-    http:
-      paths:
-      - path: /
-        pathType: ImplementationSpecific
-        backend:
-          service:
-            name: sftpgo
-            port:
-              name: webdav
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: sftpgo-sftp
-  namespace: default
-  labels:
-    app.kubernetes.io/name: sftpgo-sftp
-spec:
-  ingressClassName: nginx
-  tls:
-  - hosts:
-    - sftp.${CLUSTER_DOMAIN_NAME}
-    secretName: internal-ingress-cert
-  rules:
-  - host: sftp.${CLUSTER_DOMAIN_NAME}
-    http:
-      paths:
-      - path: /
-        pathType: ImplementationSpecific
-        backend:
-          service:
-            name: sftpgo
-            port:
-              name: sftp
+          forecastle.stakater.com/appName: SFTPGo
+          forecastle.stakater.com/expose: 'true'
+          forecastle.stakater.com/group: File Sharing
+          forecastle.stakater.com/icon: https://raw.githubusercontent.com/drakkan/sftpgo/main/img/logo.png
+          forecastle.stakater.com/url: https://sftpgo.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - sftpgo.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 80
+      webdav:
+        kind: HTTPRoute
+        forceRename: sftpgo-webdav
+        hostnames:
+        - webdav.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 81

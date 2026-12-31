@@ -5,13 +5,12 @@ namespace: default
 
 images:
   - name: docker.io/qmcgaw/gluetun
-    # 3.41.4-rc2 has the PIA port forwarding fix for non-/24 tunnel subnets
-    # (gluetun #3468). Move to v3.41.4 when it is released.
+    # With the current DNS settings, v3.41.4 fails the VPN startup check.
     newTag: 3.41.4-rc2
 
 resources:
   - ../../base/
-  - ingress-mousehole.yaml
+  - httproute-mousehole.yaml
 
 labels:
   - pairs:
@@ -28,12 +27,12 @@ patches:
       namespace: default
     options:
       allowNameChange: true
-  - path: patches/ingress.yaml
+  - path: patches/httproute.yaml
     target:
-      group: networking.k8s.io
+      group: gateway.networking.k8s.io
       version: v1
-      kind: Ingress
-      name: ingress
+      kind: HTTPRoute
+      name: httproute
       namespace: default
     options:
       allowNameChange: true
@@ -47,17 +46,30 @@ patches:
     options:
       allowNameChange: true
   - patch: |-
-      - op: replace
-        path: /spec/rules/0/http/paths/0/backend/service/name
-        value: transmission
-      - op: replace
-        path: /spec/rules/0/host
+      - op: add
+        path: /spec/rules/0/backendRefs/0
+        value:
+          name: transmission
+          port: 9091
+      - op: add
+        path: /spec/hostnames/0
         value: transmission.${CLUSTER_DOMAIN_NAME}
-      - op: replace
-        path: /spec/tls/0/hosts/0
-        value: transmission.${CLUSTER_DOMAIN_NAME}
+      - op: add
+        path: /spec/rules/-
+        value:
+          matches:
+          - path:
+              type: Exact
+              value: /
+          filters:
+          - type: RequestRedirect
+            requestRedirect:
+              path:
+                type: ReplaceFullPath
+                replaceFullPath: /transmission/web/
+              statusCode: 302
     target:
-      group: networking.k8s.io
+      group: gateway.networking.k8s.io
       version: v1
-      kind: Ingress
+      kind: HTTPRoute
       name: transmission

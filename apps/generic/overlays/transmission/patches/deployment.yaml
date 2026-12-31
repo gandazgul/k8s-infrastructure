@@ -104,12 +104,19 @@ spec:
             # postBuild substitutes them.
             - name: VPN_PORT_FORWARDING_UP_COMMAND
               value: >-
-                /bin/sh -c 'wget -q -O- --header "$(wget -S -O /dev/null
+                /bin/sh -ec 'set -o pipefail;
+                wget -q -O- --header "$(wget -S -O /dev/null
                 --retry-connrefused --tries=30 --waitretry=2
                 http://127.0.0.1:9091/transmission/rpc 2>&1
                 | grep -o "X-Transmission-Session-Id: .*" | tail -n 1)"
-                --post-data "{\"method\":\"session-set\",\"arguments\":{\"peer-port\":{{PORT}}}}"
-                http://127.0.0.1:9091/transmission/rpc | grep success'
+                --header "Content-Type: application/json"
+                --post-data "{\"jsonrpc\":\"2.0\",\"method\":\"session_set\",\"params\":{\"peer_port\":{{PORT}}},\"id\":1}"
+                http://127.0.0.1:9091/transmission/rpc | awk
+                "/\"jsonrpc\"[[:space:]]*:[[:space:]]*\"2\.0\"/ &&
+                /\"id\"[[:space:]]*:[[:space:]]*1[[:space:]]*[,}]/ &&
+                /\"result\"[[:space:]]*:[[:space:]]*\{[[:space:]]*\}/ &&
+                !/\"error\"[[:space:]]*:/ { ok = 1 }
+                { print } END { exit !ok }"'
             - name: HTTPPROXY
               value: "off"
             - name: SHADOWSOCKS

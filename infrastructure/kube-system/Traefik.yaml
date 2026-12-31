@@ -1,0 +1,118 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: traefik
+      version: 43.2.0
+      sourceRef:
+        kind: HelmRepository
+        name: traefik
+        namespace: kube-system
+  install:
+    crds: Create
+  upgrade:
+    crds: CreateReplace
+  values:
+    ingressClass:
+      enabled: false
+    providers:
+      kubernetesIngress:
+        enabled: false
+      kubernetesCRD:
+        enabled: true
+      kubernetesGateway:
+        enabled: true
+        experimentalChannel: false
+        crossProviderNamespaces:
+        - kube-system
+    service:
+      spec:
+        type: NodePort
+        externalIPs:
+        - ${CONTROL_PLANE_IP}
+        externalTrafficPolicy: Local
+    ports:
+      web:
+        exposedPort: 80
+        http:
+          redirections:
+            entryPoint:
+              # The chart uses the destination Service port, not the pod port.
+              to: websecure
+              scheme: https
+              permanent: true
+      websecure:
+        exposedPort: 443
+        transport:
+          respondingTimeouts:
+            readTimeout: 600s
+    metrics:
+      prometheus: null
+    gateway:
+      name: traefik
+      listeners:
+        web: null
+        websecure:
+          port: 8443
+          hostname: '*.${CLUSTER_DOMAIN_NAME}'
+          protocol: HTTPS
+          namespacePolicy:
+            from: All
+          mode: Terminate
+          certificateRefs:
+          - name: internal-ingress-cert
+    tlsStore:
+      default:
+        defaultCertificate:
+          secretName: internal-ingress-cert
+    api:
+      dashboard: true
+      insecure: false
+    ingressRoute:
+      dashboard:
+        enabled: false
+    extraObjects:
+    - apiVersion: traefik.io/v1alpha1
+      kind: Middleware
+      metadata:
+        name: traefik-dashboard-lan
+        namespace: kube-system
+      spec:
+        ipAllowList:
+          sourceRange:
+          - ${LAN_DNS_ALLOWED_CIDR}
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: traefik-dashboard
+        namespace: kube-system
+      spec:
+        parentRefs:
+        - name: traefik
+          sectionName: websecure
+        hostnames:
+        - ingress.${CLUSTER_DOMAIN_NAME}
+        rules:
+        - matches:
+          - path:
+              type: PathPrefix
+              value: /dashboard
+          - path:
+              type: PathPrefix
+              value: /api
+          filters:
+          - type: ExtensionRef
+            extensionRef:
+              group: traefik.io
+              kind: Middleware
+              name: traefik-dashboard-lan
+          backendRefs:
+          - group: traefik.io
+            kind: TraefikService
+            name: api@internal

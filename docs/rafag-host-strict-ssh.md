@@ -5,8 +5,8 @@ the host to Fedora 45 and then install the **Strict** sshd config from this
 repo. Do the parts in order. Do not start a part before the part before it
 is complete.
 
-This guide also tells you about a cluster TLS change that Flux applies when
-the owner merges it to `main`. That change is separate from the SSH parts.
+This guide also explains how to check cluster TLS after Flux applies the
+reviewed revision. That check is separate from the SSH parts.
 See [Cluster TLS: cert-manager 1.21.3 and the ECDSA certificate](#cluster-tls-cert-manager-1213-and-the-ecdsa-certificate).
 
 The `gandazgul` host already runs Strict on Fedora 45, with Kubernetes 1.36.8
@@ -299,13 +299,14 @@ new host keys stay on disk.
 
 ## Cluster TLS: cert-manager 1.21.3 and the ECDSA certificate
 
-This change is separate from the SSH parts. You can do it before or after
-them. Your cluster follows the `main` branch, so Flux applies the change when
-the owner merges it. You do not run a command to apply it.
+This change is separate from the SSH parts. Flux applies it from the branch
+selected by the rafag Git source (`stable/rafag`). For the Gateway API
+cutover, follow the [rafag final-tree handoff](traefik-operations.md#rafag-final-tree-handoff).
+Do not switch the cluster to `main` for these checks.
 
 ### What changes
 
-When Flux reconciles `main` after the merge:
+When Flux reconciles the revision that contains the TLS change:
 
 - cert-manager goes from 1.17.1 to 1.21.3. The six cert-manager CRDs stay.
   Helm keeps them (`helm.sh/resource-policy: keep`).
@@ -314,8 +315,10 @@ When Flux reconciles `main` after the merge:
   from Let's Encrypt with the same Cloudflare DNS-01 issuer
   (`letsencrypt-prod-cloudflare`) and your Cloudflare token.
 - The Secret name, the domain names and the copies in `default` and
-  `monitoring` stay the same. The Ingresses do not change. The old
-  certificate stays in use until the new one is ready.
+  `monitoring` stay the same. The old certificate stays in use until the new
+  one is ready. On the final Gateway API tree, Traefik uses the Secret in
+  `kube-system` for the Gateway's `websecure` listener. App HTTPRoutes do not
+  select their own certificate.
 
 The owner tested this change on the `gandazgul` cluster first.
 
@@ -332,8 +335,9 @@ version, cert-manager can stop working after the merge.
 
    It must be `v1.33.x`, `v1.34.x`, `v1.35.x` or `v1.36.x`.
 
-2. Make sure that your cluster follows `main`. The `REVISION` column must
-   start with `main@`:
+2. Make sure you are using the rafag context. Check that `k8s-infrastructure`
+   follows the reviewed branch. The `REVISION` column must start with
+   `stable/rafag@` when using the default branch for rafag:
 
    ```bash
    flux get sources git -n kube-system
@@ -361,7 +365,9 @@ commands on a machine with `kubectl` and `openssl` 3 or later. Replace
 
 2. The certificate is ready, and a new request was issued. `READY` must be
    `True`. The newest request must be `Ready`, with the issuer
-   `letsencrypt-prod-cloudflare`, and its age must be after the merge:
+   `letsencrypt-prod-cloudflare`. If this revision changes the key from RSA
+   to ECDSA, the request must be newer than that change. The Gateway API
+   cutover alone does not require a new certificate:
 
    ```bash
    kubectl get certificate -n kube-system internal-ingress-cert
@@ -382,16 +388,8 @@ commands on a machine with `kubectl` and `openssl` 3 or later. Replace
    cert-manager makes no Challenge object. `Initial State: pending` tells you
    that cert-manager made a new DNS-01 challenge through Cloudflare.
 
-3. The key is ECDSA P-384. This command shows only the curve name. It does
-   not show the private key. It must show `ASN1 OID: secp384r1`:
-
-   ```bash
-   kubectl get secret -n kube-system internal-ingress-cert -o jsonpath='{.data.tls\.key}' \
-       | base64 -d | openssl pkey -noout -text_pub | grep 'ASN1 OID'
-   ```
-
-4. The certificate has the correct names and key. It must show
-   `Public-Key: (384 bit)`, your two names (`*.<domain>` and `<domain>`),
+3. The public certificate has the correct names and key. It must show
+   `Public-Key: (384 bit)`, `NIST CURVE: P-384`, `*.<domain>` and `<domain>`,
    `Digital Signature`, and a Let's Encrypt ECDSA intermediate as the issuer.
    The name of an ECDSA intermediate has an `E` (for example `YE1` or `E7`).
    The name of an RSA intermediate has an `R` (for example `YR2` or `R10`).
@@ -403,7 +401,7 @@ commands on a machine with `kubectl` and `openssl` 3 or later. Replace
        | grep -E 'Issuer:|Public-Key:|NIST CURVE|DNS:|Digital Signature|Key Encipherment'
    ```
 
-5. The copies have the same certificate. The three fingerprints must be the
+4. The copies have the same certificate. The three fingerprints must be the
    same:
 
    ```bash
@@ -414,19 +412,30 @@ commands on a machine with `kubectl` and `openssl` 3 or later. Replace
    done
    ```
 
-6. ingress-nginx serves the new certificate. Do this for one host of each
-   namespace that you use. Each fingerprint must be the same as in step 5,
-   and the output must show `Verify return code: 0 (ok)`:
+5. Check the leaf that Traefik serves on port 443 for each host in the
+   rafag baseline. Replace the example IP and hostname below. Connect to the
+   cluster origin IP and set the app's normal hostname as the TLS name. Do
+   not connect through Cloudflare; it can serve a different public leaf.
 
    ```bash
-   host=grafana.<domain>
-   openssl s_client -connect "${host}:443" -servername "${host}" -verify_return_error </dev/null 2>&1 \
-       | grep -E 'Verify return code|Peer signature type'
-   openssl s_client -connect "${host}:443" -servername "${host}" </dev/null 2>/dev/null \
-       | openssl x509 -noout -fingerprint -sha256
+   (
+       set -e -o pipefail
+       origin_ip=192.0.2.10
+       host=grafana.example.com
+       expected=$(kubectl get secret -n kube-system internal-ingress-cert -o jsonpath='{.data.tls\.crt}' \
+           | base64 -d | openssl x509 -noout -fingerprint -sha256)
+       observed=$(openssl s_client -connect "${origin_ip}:443" -servername "${host}" \
+           -verify_hostname "${host}" -verify_return_error </dev/null \
+           | openssl x509 -noout -fingerprint -sha256)
+       printf 'Secret: %s\nOrigin: %s\n' "${expected}" "${observed}"
+       test -n "${observed}" && test "${observed}" = "${expected}"
+   )
    ```
 
-7. Open some of your sites in a browser and in your apps. Make sure that no
+   TLS verification and the fingerprint comparison must both pass. This
+   compares the public leaf only.
+
+6. Open some of your sites in a browser and in your apps. Make sure that no
    certificate warning shows.
 
 Send the results to the owner.
@@ -443,19 +452,20 @@ Send the results to the owner.
 
 - **The request or the order fails.** The old certificate stays in use, so
   HTTPS continues to work. Send the output above to the owner.
-- **A copy or a host shows the old fingerprint.** Wait some minutes. The copy
-  and ingress-nginx update automatically. Do not request a new certificate
-  for this.
+- **A copy or a host shows the old fingerprint.** Wait for the copy and
+  Traefik to update, then repeat the check at the origin. If it still differs,
+  check the Gateway listener and its Secret reference. Do not request a new
+  certificate for this.
 - **Do not delete the cert-manager CRDs.** If you delete them, Kubernetes
   deletes all Certificates, Issuers and ClusterIssuers.
-- **Do not delete the Secret `internal-ingress-cert`.** All Ingresses use it.
-  If you delete it, HTTPS stops until a new certificate is ready.
-- Contact the owner for all other problems. Do not change the files in your
-  copy of the repo, because Flux applies `main`.
+- **Do not delete the Secret `internal-ingress-cert`.** The Gateway uses it
+  for HTTPS. Its absence can stop HTTPS for all app routes.
+- Contact the owner for all other problems. Make changes through the reviewed
+  branch that Flux follows.
 
 ### Roll back TLS
 
-Only the owner can roll back, on `main`:
+Only the owner can roll back, on the reviewed branch that Flux follows:
 
 - **Back to an RSA key:** the owner reverts the change to
   `infrastructure/cert-manager/Certificate.yaml`. cert-manager then requests a

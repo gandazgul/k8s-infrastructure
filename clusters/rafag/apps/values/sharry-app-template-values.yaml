@@ -1,0 +1,7 @@
+---
+persistence:
+  sync:
+    existingClaim: main-volume
+    globalMounts:
+    - path: /sync
+      subPath: rafag

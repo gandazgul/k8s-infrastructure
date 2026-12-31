@@ -1,24 +1,4 @@
 ---
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: community-charts
-  namespace: kube-system
-spec:
-  interval: 1h0m0s
-  url: https://community-charts.github.io/helm-charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: GitRepository
-metadata:
-  name: community-charts
-  namespace: kube-system
-spec:
-  interval: 1h0m0s
-  url: https://github.com/gandazgul/helm-charts.git
-  ref:
-    branch: patch-1
----
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -26,40 +6,107 @@ metadata:
   namespace: default
 spec:
   interval: 5m
-  chart:
-    spec:
-      chart: ./charts/actualbudget
-      version: 1.5.0
-      sourceRef:
-        #        kind: HelmRepository
-        kind: GitRepository
-        name: community-charts
-        namespace: kube-system
-      interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: actualbudget
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: actualbudget
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    strategy:
-      type: Recreate
-    files:
-      server: /data/server-files
-      user: /data/user-files
-    ingress:
-      enabled: true
-      className: nginx
-      hosts:
-        - host: budget.${CLUSTER_DOMAIN_NAME}
-          paths:
-            - path: /
-              pathType: ImplementationSpecific
-      tls:
-        - hosts:
-            - budget.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
-      annotations:
-        forecastle.stakater.com/expose: "true"
-        forecastle.stakater.com/appName: "ActualBudget"
-        forecastle.stakater.com/icon: |
-          "https://raw.githubusercontent.com/actualbudget/docs/refs/heads/master/static/img/actual.png"
+    global:
+      nameOverride: actualbudget
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+    serviceAccount:
+      main:
+        automountServiceAccountToken: true
+    controllers:
+      main:
+        strategy: Recreate
+        revisionHistoryLimit: 10
+        serviceAccount:
+          identifier: main
+        containers:
+          actualbudget:
+            image:
+              repository: actualbudget/actual-server
+              tag: 25.4.0
+              pullPolicy: IfNotPresent
+            env:
+              ACTUAL_PORT: '5006'
+              ACTUAL_DATA_DIR: /data
+              ACTUAL_SERVER_FILES: /data/server-files
+              ACTUAL_USER_FILES: /data/user-files
+              ACTUAL_UPLOAD_FILE_SYNC_SIZE_LIMIT_MB: '20'
+              ACTUAL_UPLOAD_SYNC_ENCRYPTED_FILE_SYNC_SIZE_LIMIT_MB: '50'
+              ACTUAL_UPLOAD_FILE_SIZE_LIMIT_MB: '20'
+              ACTUAL_LOGIN_METHOD: password
+              ACTUAL_ALLOWED_LOGIN_METHODS: password,header,openid
+            ports:
+            - name: http
+              containerPort: 5006
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: http
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: http
+    service:
+      main:
+        controller: main
+        ports:
+          http:
+            port: 5006
+            targetPort: http
     persistence:
-      enabled: true
-      existingClaim: yasr-volume
-      subPath: configs/actualbudget
+      data:
+        existingClaim: yasr-volume
+        globalMounts:
+        - path: /data
+          subPath: configs/actualbudget
+    route:
+      main:
+        kind: HTTPRoute
+        annotations:
+          forecastle.stakater.com/appName: ActualBudget
+          forecastle.stakater.com/expose: 'true'
+          forecastle.stakater.com/icon: |
+            "https://raw.githubusercontent.com/actualbudget/docs/refs/heads/master/static/img/actual.png"
+          forecastle.stakater.com/url: https://budget.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - budget.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 5006

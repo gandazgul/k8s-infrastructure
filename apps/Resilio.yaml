@@ -6,47 +6,106 @@ metadata:
   namespace: default
 spec:
   interval: 5m
-  chart:
-    spec:
-      chart: resilio-sync
-      version: 5.0.1
-      sourceRef:
-        kind: HelmRepository
-        name: k8s-at-home
-        namespace: kube-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
   valuesFrom:
   - kind: Secret
-    name: resilio-values
-    optional: false
+    name: resilio-app-template-values
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: resilio-resilio-sync
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: resilio-resilio-sync
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    image:
-      repository: ghcr.io/linuxserver/resilio-sync
-      tag: 3.1.2.1076-1-ls265
-    resources:
-      requests:
-        cpu: 250m
-        memory: 2Gi
-      limits:
-        memory: 12Gi
-    env:
-      TZ: "${CLUSTER_TIME_ZONE}"
-      PUID: "1000"
-      PGID: "1000"
-    ingress:
+    global:
+      nameOverride: resilio-sync
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+    controllers:
       main:
-        enabled: true
-        hosts:
-        - host: resilio.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-        tls:
-        - hosts:
-          - resilio.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
+        strategy: Recreate
+        revisionHistoryLimit: 3
+        containers:
+          resilio-resilio-sync:
+            image:
+              repository: ghcr.io/linuxserver/resilio-sync
+              tag: 3.1.2.1076-1-ls265
+              pullPolicy: IfNotPresent
+            resources:
+              requests:
+                cpu: 250m
+                memory: 2Gi
+              limits:
+                memory: 12Gi
+            env:
+              TZ: ${CLUSTER_TIME_ZONE}
+              PUID: "1000"
+              PGID: "1000"
+            ports:
+            - name: http
+              containerPort: 8888
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                type: TCP
+                port: 8888
+              readiness:
+                enabled: true
+                type: TCP
+                port: 8888
+              startup:
+                enabled: true
+                type: TCP
+                port: 8888
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+    service:
+      main:
+        controller: main
+        ports:
+          http:
+            port: 8888
+            targetPort: http
+    persistence:
+      config:
+        existingClaim: yasr-volume
+        globalMounts:
+        - path: /config
+          subPath: configs/resilio
+    route:
+      main:
+        kind: HTTPRoute
         annotations:
-          kubernetes.io/ingress.class: "nginx"
-          forecastle.stakater.com/appName: "Resilio"
-          forecastle.stakater.com/group: "File Sharing"
+          forecastle.stakater.com/appName: Resilio
+          forecastle.stakater.com/group: File Sharing
           forecastle.stakater.com/expose: "true"
-          forecastle.stakater.com/icon: "https://www.resilio.com/images/sync-logo-horizontal-digital-full-color.svg"
+          forecastle.stakater.com/icon: https://www.resilio.com/images/sync-logo-horizontal-digital-full-color.svg
+          forecastle.stakater.com/url: https://resilio.${CLUSTER_DOMAIN_NAME}/
+        hostnames:
+        - resilio.${CLUSTER_DOMAIN_NAME}
+        parentRefs:
+        - name: traefik
+          namespace: kube-system
+          sectionName: websecure
+        rules:
+        - backendRefs:
+          - identifier: main
+            port: 8888

@@ -1,0 +1,7 @@
+---
+persistence:
+  tv:
+    existingClaim: main-volume
+    globalMounts:
+    - path: /tv
+      subPath: public/shows

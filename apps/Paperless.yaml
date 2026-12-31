@@ -21,79 +21,132 @@ metadata:
 spec:
   chart:
     spec:
-      chart: paperless
-      version: 8.6.0
+      chart: ./charts/paperless
       sourceRef:
-        kind: HelmRepository
-        name: k8s-at-home
+        kind: GitRepository
+        name: k8s-infrastructure
         namespace: kube-system
-  valuesFrom:
-    - kind: Secret
-      name: paperless-values
-      optional: false
   interval: 1h0m0s
+  valuesFrom:
+  - kind: Secret
+    name: paperless-app-template-values
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: paperless
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: paperless
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    image:
-      pullPolicy: Always
-      tag: 2.20.15
-    env:
-      USERMAP_UID: "1000"
-      USERMAP_GID: "1000"
-      PAPERLESS_TIME_ZONE: "${CLUSTER_TIME_ZONE}"
-      PAPERLESS_REDIS: redis://paperless-redis-master:6379
-      PAPERLESS_DBHOST:
-        secretKeyRef:
-          name: paperless-db-app
-          key: host
-      PAPERLESS_DBUSER:
-        secretKeyRef:
-          name: paperless-db-app
-          key: username
-      PAPERLESS_DBPASS:
-        secretKeyRef:
-          name: paperless-db-app
-          key: password
-      PAPERLESS_DBNAME:
-        secretKeyRef:
-          name: paperless-db-app
-          key: dbname
-      # PAPERLESS_ADMIN_USER: admin
-      # PAPERLESS_ADMIN_PASSWORD: "${ADMIN_PASSWORD}"
-      PAPERLESS_SECRET_KEY: "${PAPERLESS_SECRET_KEY}"
-      PAPERLESS_URL: "https://paperless.${CLUSTER_DOMAIN_NAME}"
-    persistence:
-      yasr:
-        enabled: true
-        existingClaim: yasr-volume
-        subPath:
-        - path: configs/paperless/data
-          mountPath: /usr/src/paperless/data
-        - path: configs/paperless/media
-          mountPath: /usr/src/paperless/media
-        - path: configs/paperless/export
-          mountPath: /usr/src/paperless/export
     redis:
-      enabled: true
       architecture: standalone
+      auth:
+        enabled: false
       image:
         registry: docker.io
         repository: bitnamilegacy/redis
-        tag: "6.2"
-    postgresql:
-      enabled: false
-    ingress:
-      main:
-        enabled: true
-        hosts:
-        - host: paperless.${CLUSTER_DOMAIN_NAME}
-          paths:
-          - path: /
-        tls:
-        - hosts:
+    app-template:
+      global:
+        nameOverride: paperless
+        createDefaultServiceAccount: false
+      defaultPodOptions:
+        automountServiceAccountToken: true
+        enableServiceLinks: true
+      controllers:
+        main:
+          strategy: Recreate
+          revisionHistoryLimit: 3
+          containers:
+            paperless:
+              image:
+                repository: ghcr.io/paperless-ngx/paperless-ngx
+                pullPolicy: Always
+              env:
+                COMPOSE_PROJECT_NAME: paperless
+                USERMAP_UID: "1000"
+                USERMAP_GID: "1000"
+                PAPERLESS_TIME_ZONE: ${CLUSTER_TIME_ZONE}
+                PAPERLESS_REDIS: redis://paperless-redis-master:6379
+                PAPERLESS_OCR_LANGUAGE: eng
+                PAPERLESS_PORT: "8000"
+                PAPERLESS_DBHOST:
+                  secretKeyRef:
+                    name: paperless-db-app
+                    key: host
+                PAPERLESS_DBUSER:
+                  secretKeyRef:
+                    name: paperless-db-app
+                    key: username
+                PAPERLESS_DBPASS:
+                  secretKeyRef:
+                    name: paperless-db-app
+                    key: password
+                PAPERLESS_DBNAME:
+                  secretKeyRef:
+                    name: paperless-db-app
+                    key: dbname
+                PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+                PAPERLESS_URL: https://paperless.${CLUSTER_DOMAIN_NAME}
+              ports:
+              - name: http
+                containerPort: 8000
+                protocol: TCP
+              probes:
+                liveness:
+                  enabled: true
+                  type: TCP
+                  port: 8000
+                readiness:
+                  enabled: true
+                  type: TCP
+                  port: 8000
+                startup:
+                  enabled: true
+                  type: TCP
+                  port: 8000
+                  spec:
+                    failureThreshold: 30
+                    periodSeconds: 5
+      service:
+        main:
+          controller: main
+          ports:
+            http:
+              port: 8000
+              targetPort: http
+      persistence:
+        yasr:
+          existingClaim: yasr-volume
+          globalMounts:
+          - path: /usr/src/paperless/data
+            subPath: configs/paperless/data
+          - path: /usr/src/paperless/media
+            subPath: configs/paperless/media
+          - path: /usr/src/paperless/export
+            subPath: configs/paperless/export
+      route:
+        main:
+          kind: HTTPRoute
+          annotations:
+            forecastle.stakater.com/appName: Paperless
+            forecastle.stakater.com/expose: "true"
+            forecastle.stakater.com/icon: https://raw.githubusercontent.com/the-paperless-project/paperless/master/src/paperless/static/paperless/img/logo-dark.png
+            forecastle.stakater.com/url: https://paperless.${CLUSTER_DOMAIN_NAME}/
+          hostnames:
           - paperless.${CLUSTER_DOMAIN_NAME}
-          secretName: internal-ingress-cert
-        annotations:
-          kubernetes.io/ingress.class: "nginx"
-          forecastle.stakater.com/appName: "Paperless"
-          forecastle.stakater.com/expose: "true"
-          forecastle.stakater.com/icon: "https://raw.githubusercontent.com/the-paperless-project/paperless/master/src/paperless/static/paperless/img/logo-dark.png"
+          parentRefs:
+          - name: traefik
+            namespace: kube-system
+            sectionName: websecure
+          rules:
+          - backendRefs:
+            - identifier: main
+              port: 8000

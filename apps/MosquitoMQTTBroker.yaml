@@ -5,28 +5,92 @@ metadata:
   name: mosquitto
   namespace: default
 spec:
-  chart:
-    spec:
-      chart: mosquitto
-      version: 4.3.2
-      sourceRef:
-        kind: HelmRepository
-        name: k8s-at-home
-        namespace: kube-system
   interval: 1h0m0s
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: kube-system
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: mosquitto
+        patch: |
+          - op: remove
+            path: /spec/selector/matchLabels/app.kubernetes.io~1controller
+      - target:
+          kind: Service
+          name: mosquitto
+        patch: |
+          - op: remove
+            path: /spec/selector/app.kubernetes.io~1controller
   values:
-    # TODO: why does it have to be NodePort?
+    global:
+      nameOverride: mosquitto
+      createDefaultServiceAccount: false
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      enableServiceLinks: true
+    controllers:
+      main:
+        strategy: Recreate
+        revisionHistoryLimit: 3
+        containers:
+          mosquitto:
+            image:
+              repository: eclipse-mosquitto
+              tag: 2.0.11
+              pullPolicy: IfNotPresent
+            ports:
+            - name: mqtt
+              containerPort: 1883
+              protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                type: TCP
+                port: 1883
+              readiness:
+                enabled: true
+                type: TCP
+                port: 1883
+              startup:
+                enabled: true
+                type: TCP
+                port: 1883
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
     service:
       main:
+        controller: main
         type: NodePort
         ports:
           mqtt:
-            enabled: true
             port: 1883
+            targetPort: mqtt
             nodePort: 1883
+    configMaps:
+      config:
+        forceRename: mosquitto-config
+        includeInChecksum: false
+        data:
+          mosquitto.conf: |
+            listener 1883
+            allow_anonymous true
+            include_dir /mosquitto/configinc
     persistence:
       configinc:
-        enabled: true
-        type: pvc
         existingClaim: yasr-volume
-        subPath: configs/mosquitto
+        globalMounts:
+        - path: /mosquitto/configinc
+          subPath: configs/mosquitto
+      mosquitto-config:
+        type: configMap
+        identifier: config
+        globalMounts:
+        - path: /mosquitto/config/mosquitto.conf
+          subPath: mosquitto.conf
