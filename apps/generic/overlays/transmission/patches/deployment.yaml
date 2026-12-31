@@ -4,6 +4,9 @@ kind: Deployment
 metadata:
   name: transmission
 spec:
+  # Only one Transmission process can use the shared /config directory.
+  strategy:
+    type: Recreate
   template:
     spec:
       volumes:
