@@ -1,6 +1,6 @@
 # Cinephage
 
-Cinephage 0.18.1 is enabled only for the `gandazgul` Cluster config.
+Cinephage 0.20.0 is enabled only for the `gandazgul` Cluster config.
 After Flux applies the change, open <https://cinema.dumbhome.uk>.
 The first start can take several minutes while the image downloads Camoufox.
 The startup probe allows 15 minutes.

@@ -12,7 +12,7 @@ spec:
       terminationGracePeriodSeconds: 45
       containers:
         - name: container
-          image: ghcr.io/cinephage/cinephage:0.18.1
+          image: ghcr.io/cinephage/cinephage:0.20.0
           securityContext:
             allowPrivilegeEscalation: false
           env:
